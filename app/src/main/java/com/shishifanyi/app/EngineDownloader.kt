@@ -43,7 +43,11 @@ object EngineDownloader {
         fun text(): String = when {
             failed != null -> if (L.isEn(null)) "Download failed: $failed" else "下载失败：$failed"
             done -> if (L.isEn(null)) "Download complete, importing…" else "下载完成，正在导入…"
-            note != null -> note + "（" + EnginePack.mb(downloaded) + "/" + EnginePack.mb(total) + "）"
+            note != null -> if (L.isEn(null)) {
+                note + " (" + EnginePack.mb(downloaded) + "/" + EnginePack.mb(total) + ")"
+            } else {
+                note + "（" + EnginePack.mb(downloaded) + "/" + EnginePack.mb(total) + "）"
+            }
             running -> {
                 val pct = if (total > 0) (downloaded * 100 / total).toInt() else 0
                 if (L.isEn(null)) {
@@ -203,13 +207,25 @@ object EngineDownloader {
                     }
                     DownloadManager.STATUS_PAUSED -> {
                         val reason = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
-                        val note = when (reason) {
-                            DownloadManager.PAUSED_WAITING_FOR_NETWORK,
-                            DownloadManager.PAUSED_QUEUED_FOR_WIFI ->
-                                "等待网络（已限制仅 Wi-Fi，切到 Wi-Fi 会继续）"
-                            DownloadManager.PAUSED_WAITING_TO_RETRY -> "等待重试"
-                            DownloadManager.PAUSED_UNKNOWN -> "已暂停"
-                            else -> "已暂停（$reason）"
+                        // 暂停原因整句要和当前界面语言一致，否则会拼出「Waiting for network（已限制仅 Wi-Fi…）」
+                        val note = if (L.isEn(ctx)) {
+                            when (reason) {
+                                DownloadManager.PAUSED_WAITING_FOR_NETWORK,
+                                DownloadManager.PAUSED_QUEUED_FOR_WIFI ->
+                                    "Waiting for network (Wi-Fi only; resumes on Wi-Fi)"
+                                DownloadManager.PAUSED_WAITING_TO_RETRY -> "Waiting to retry"
+                                DownloadManager.PAUSED_UNKNOWN -> "Paused"
+                                else -> "Paused ($reason)"
+                            }
+                        } else {
+                            when (reason) {
+                                DownloadManager.PAUSED_WAITING_FOR_NETWORK,
+                                DownloadManager.PAUSED_QUEUED_FOR_WIFI ->
+                                    "等待网络（已限制仅 Wi-Fi，切到 Wi-Fi 会继续）"
+                                DownloadManager.PAUSED_WAITING_TO_RETRY -> "等待重试"
+                                DownloadManager.PAUSED_UNKNOWN -> "已暂停"
+                                else -> "已暂停（$reason）"
+                            }
                         }
                         Status(true, false, null, got, total, note)
                     }

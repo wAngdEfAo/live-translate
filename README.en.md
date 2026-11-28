@@ -180,6 +180,9 @@ can compile it and compare behaviour against the release APK.
 - “Auto detect” is still in testing: short or mixed-script text may be misdetected, producing wrong
   translations or extra latency
 - Released with a self-signed certificate, so the first install needs “unknown sources”
+- **Notification channel names are fixed at first creation**: Android does not allow renaming an
+  existing channel, so on upgraded installs the channel name in system settings keeps the language
+  used when it was first created; the notification title and body do follow the UI language
 
 ## Feedback
 

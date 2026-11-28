@@ -1168,7 +1168,7 @@ class MainActivity : Activity() {
 
         // 精翻自测：直接翻一段，看效果也看耗时
         val input = android.widget.EditText(this)
-        input.hint = "输入一句原文，试试高精度引擎"
+        input.hint = L.tr(this, "输入一句原文，试试高精度引擎")
         input.textSize = 13f
         input.setTextColor(color(R.color.fg))
         input.setHintTextColor(color(R.color.fg_dim))
