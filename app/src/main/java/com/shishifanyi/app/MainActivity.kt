@@ -201,7 +201,7 @@ class MainActivity : Activity() {
         refresh()
         // 上次挂着下载：回到前台就接着显示进度，已完成则直接导入
         if (Prefs.engineDlId != EngineDownloader.NO_TASK) {
-            engineDlState?.text = "检查下载状态…"
+            engineDlState?.text = L.tr(this, "检查下载状态…")
             startDlPolling()
         }
     }
@@ -234,7 +234,7 @@ class MainActivity : Activity() {
 
         // 每天真正会点的东西：显示/关闭悬浮窗
         val showBtn = TextView(this)
-        showBtn.text = "显示悬浮窗"
+        showBtn.text = L.tr(this, "显示悬浮窗")
         showBtn.textSize = 15f
         showBtn.gravity = Gravity.CENTER
         showBtn.setTextColor(color(R.color.bg))
@@ -449,7 +449,7 @@ class MainActivity : Activity() {
         card.layoutParams = lp
 
         startSwitch = Switch(this)
-        startSwitch!!.text = "开始翻译"
+        startSwitch!!.text = L.tr(this, "开始翻译")
         startSwitch!!.setTextColor(color(R.color.fg))
         startSwitch!!.textSize = 15f
         startSwitch!!.setPadding(0, dp(10f), 0, dp(10f))
@@ -594,7 +594,7 @@ class MainActivity : Activity() {
         autoHint = hint
 
         val exp = TextView(this)
-        exp.text = "展开 ▾"
+        exp.text = L.tr(this, "展开 ▾")
         exp.textSize = 12f
         exp.setTextColor(color(R.color.accent))
         exp.setPadding(dp(8f), dp(4f), dp(8f), dp(4f))
@@ -614,7 +614,7 @@ class MainActivity : Activity() {
             if (langBox == null) return@setOnClickListener
             val show = langBox!!.visibility != View.VISIBLE
             langBox!!.visibility = if (show) View.VISIBLE else View.GONE
-            expandBtn?.text = if (show) "收起 ▴" else "展开 ▾"
+            expandBtn?.text = L.tr(this, if (show) "收起 ▴" else "展开 ▾")
             // 展开时才去查每个语言的状态
             if (show) refreshLangRows()
         }
@@ -624,7 +624,7 @@ class MainActivity : Activity() {
         card.addView(row)
 
         val btn = TextView(this)
-        btn.text = "下载"
+        btn.text = L.tr(this, "下载")
         btn.textSize = 13f
         btn.setTextColor(color(R.color.bg))
         btn.gravity = Gravity.CENTER
@@ -638,7 +638,7 @@ class MainActivity : Activity() {
         row.addView(sp, LinearLayout.LayoutParams(dp(10f), 1))
 
         val imp = TextView(this)
-        imp.text = "导入 zip"
+        imp.text = L.tr(this, "导入 zip")
         imp.textSize = 13f
         imp.setTextColor(color(R.color.ok))
         imp.gravity = Gravity.CENTER
@@ -687,7 +687,7 @@ class MainActivity : Activity() {
             action.textSize = 11.5f
             action.setPadding(dp(10f), dp(4f), dp(10f), dp(4f))
             if (code == "auto") {
-                action.text = "自带"
+                action.text = L.tr(this, "自带")
                 action.setTextColor(color(R.color.fg_dim))
             } else {
                 action.isClickable = true
@@ -715,7 +715,13 @@ class MainActivity : Activity() {
         LanguagePack.isReady(code, tgt) { ready ->
             runOnUiThread {
                 if (!ready) {
-                    toast(name + " → " + targetName(tgt) + " 的模型还没下载，先点右侧「下载」")
+                    toast(
+                            if (L.isEn(this)) {
+                                "The $name → ${targetName(tgt)} model isn't downloaded yet — tap “Download” on the right"
+                            } else {
+                                name + " → " + targetName(tgt) + " 的模型还没下载，先点右侧「下载」"
+                            }
+                        )
                     return@runOnUiThread
                 }
                 Prefs.srcLang = code
@@ -723,7 +729,7 @@ class MainActivity : Activity() {
                 AppCore.resetDedupe()
                 refreshLangRows()
                 refresh()
-                toast("已切换：" + name + " → " + targetName(tgt))
+                toast((if (L.isEn(this)) "Switched to " else "已切换：") + name + " → " + targetName(tgt))
             }
         }
     }
@@ -753,7 +759,7 @@ class MainActivity : Activity() {
         if (box != null) buildLangRows(box)
         refreshLangRows()
         refresh()
-        toast("翻译目标已切换到" + targetName(code))
+        toast((if (L.isEn(this)) "Target language switched to " else "翻译目标已切换到") + targetName(code))
     }
 
     /** 右侧按钮：已就绪 → 删除；未就绪 → 下载（下完自动切过去）。 */
@@ -871,11 +877,11 @@ class MainActivity : Activity() {
             return
         }
         if (ready) {
-            action.text = "删除"
+            action.text = L.tr(this, "删除")
             action.setTextColor(color(R.color.warn))
             action.background = rounded2(tintBg(), 8f)
         } else {
-            action.text = "下载"
+            action.text = L.tr(this, "下载")
             action.setTextColor(color(R.color.ok))
             action.background = rounded2(tintBg(), 8f)
         }
@@ -963,11 +969,11 @@ class MainActivity : Activity() {
         engineDlState?.setTextColor(color(R.color.fg_dim))
         if (id == EngineDownloader.REUSE_ID) {
             // 本地已有完整文件（上次下完但导入失败）：直接校验 + 导入，别再下一次 294MB
-            engineDlState?.text = "已有完整模型包，正在校验并导入…"
+            engineDlState?.text = L.tr(this, "已有完整模型包，正在校验并导入…")
             importDownloadedEngine()
             return
         }
-        engineDlState?.text = "准备下载…"
+        engineDlState?.text = L.tr(this, "准备下载…")
         startDlPolling()
         toast(if (Prefs.engineWifiOnly) "开始下载（仅 Wi-Fi）" else "开始下载")
     }
@@ -989,7 +995,7 @@ class MainActivity : Activity() {
     /** 下载完成后：校验 sha256 → 导入 → 删掉那个 294MB 的 zip。 */
     private fun importDownloadedEngine() {
         engineDlState?.setTextColor(color(R.color.fg_dim))
-        engineDlState?.text = "校验并导入中…（约 294MB，需要一会儿）"
+        engineDlState?.text = L.tr(this, "校验并导入中…（约 294MB，需要一会儿）")
         Thread {
             val result = EngineDownloader.importIfReady(this)
             runOnUiThread {
@@ -1017,7 +1023,7 @@ class MainActivity : Activity() {
             cm.setPrimaryClip(ClipData.newPlainText("engine", url))
             toast("下载地址已复制，可用浏览器下载后点「导入 zip」")
         } catch (t: Throwable) {
-            toast("复制失败：" + (t.message ?: ""))
+            toast((if (L.isEn(this)) "Copy failed: " else "复制失败：") + (t.message ?: ""))
         }
     }
 
@@ -1054,7 +1060,7 @@ class MainActivity : Activity() {
         head.setOnClickListener {
             val show = body.visibility != View.VISIBLE
             body.visibility = if (show) View.VISIBLE else View.GONE
-            arrow.text = if (show) "收起 ▴" else "展开 ▾"
+            arrow.text = L.tr(this, if (show) "收起 ▴" else "展开 ▾")
         }
         return box to body
     }
@@ -1314,7 +1320,13 @@ class MainActivity : Activity() {
             for (k in listOf("en_zh", "zh_en")) {
                 if (EnginePack.remove(this, k)) n++
             }
-            val msg = if (n == 0) "没有可删除的模型" else "已删除模型包（$n 个方向）"
+            val msg = if (n == 0) {
+                L.tr(this, "没有可删除的模型")
+            } else if (L.isEn(this)) {
+                "Deleted the model pack ($n directions)"
+            } else {
+                "已删除模型包（$n 个方向）"
+            }
             runOnUiThread {
                 toast(msg)
                 refreshEngineCard()
@@ -1329,7 +1341,7 @@ class MainActivity : Activity() {
         val src = if (tgt == Languages.TARGET_ZH) Languages.TARGET_EN else Languages.TARGET_ZH
         val key = EnginePack.pairKey(src, tgt)
         if (key == null || !EnginePack.isInstalled(this, key)) {
-            toast("先导入 " + pairName(key ?: "en_zh") + " 的模型包")
+            toast((if (L.isEn(this)) "Import the " else "先导入 ") + pairName(key ?: "en_zh") + (if (L.isEn(this)) " model pack first" else " 的模型包"))
             return
         }
         onnxTestOut?.setTextColor(color(R.color.fg_dim))
@@ -1337,7 +1349,11 @@ class MainActivity : Activity() {
         if (OnnxEngine.isSilenced()) {
             val left = OnnxEngine.silenceLeftMs()
             onnxTestOut?.setTextColor(color(R.color.warn))
-            onnxTestOut?.text = "内存压力静默期，约 " + ((left + 999) / 1000) + " 秒后再测"
+            onnxTestOut?.text = if (L.isEn(this)) {
+                "Memory-pressure cool-down, about " + ((left + 999) / 1000) + " s before measuring"
+            } else {
+                "内存压力静默期，约 " + ((left + 999) / 1000) + " 秒后再测"
+            }
             return
         }
         // 上一次还没跑完就再点：单线程执行器会把它们排成阶梯（第 2 次≈2D…），
@@ -1353,7 +1369,7 @@ class MainActivity : Activity() {
         }
         testBusy = true
         onnxTestOut?.setTextColor(color(R.color.fg_dim))
-        onnxTestOut?.text = "翻译中…"
+        onnxTestOut?.text = L.tr(this, "翻译中…")
         val loadedBefore = OnnxEngine.isLoaded()
         val clickedAt = System.currentTimeMillis()
         val beginAt = longArrayOf(0L)      // 任务开始执行
@@ -1422,7 +1438,7 @@ class MainActivity : Activity() {
             chip.text = when (code) {
                 L.ZH -> "中文"
                 L.EN -> "English"
-                else -> L.tr(this, "跟随系统")
+                else -> L.tr(this, "自动")
             }
             chip.textSize = 12.5f
             chip.gravity = Gravity.CENTER
@@ -1449,6 +1465,8 @@ class MainActivity : Activity() {
     private fun applyUiLang(code: String) {
         if (Prefs.uiLang == code) return
         Prefs.uiLang = code
+        // 悬浮条与常驻通知不随 Activity 重建，必须单独通知它换语言
+        OverlayService.onLanguageChanged()
         recreate()
     }
 
@@ -1499,7 +1517,7 @@ class MainActivity : Activity() {
         try {
             startActivity(Intent(this, AboutActivity::class.java))
         } catch (t: Throwable) {
-            toast("打不开关于页：" + (t.message ?: ""))
+            toast((if (L.isEn(this)) "Cannot open About: " else "打不开关于页：") + (t.message ?: ""))
         }
     }
 
@@ -1656,7 +1674,7 @@ class MainActivity : Activity() {
                 }
                 runOnUiThread { toast("语言包已导出") }
             } catch (t: Throwable) {
-                runOnUiThread { toast("导出失败：" + (t.message ?: "未知错误")) }
+                runOnUiThread { toast((if (L.isEn(this)) "Export failed: " else "导出失败：") + (t.message ?: L.tr(this, "未知错误"))) }
             }
         }.start()
     }
@@ -1742,7 +1760,7 @@ class MainActivity : Activity() {
 
                 runOnUiThread {
                     storageSize?.postDelayed({ refreshStorage() }, 300L)
-                    packState?.text = "校验中"
+                    packState?.text = L.tr(this, "校验中")
                     packState?.setTextColor(color(R.color.accent))
                     // auto 时没有具体源语言，用刚导入的目录推断一条实际路径来校验
                     val verifySrc = if (Prefs.srcLang == "auto") {
@@ -1766,7 +1784,9 @@ class MainActivity : Activity() {
                     }
                 }
             } catch (t: Throwable) {
-                runOnUiThread { toast("导入失败：" + (t.message ?: "未知错误")) }
+                runOnUiThread {
+                toast((if (L.isEn(this)) "Import failed: " else "导入失败：") + (t.message ?: L.tr(this, "未知错误")))
+            }
             }
         }.start()
     }
@@ -1985,7 +2005,7 @@ class MainActivity : Activity() {
                 )
             }
         } catch (t: Throwable) {
-            toast("写入失败：" + (t.message ?: "无权限"))
+            toast((if (L.isEn(this)) "Write failed: " else "写入失败：") + (t.message ?: L.tr(this, "无权限")))
         }
         showBtnRef?.postDelayed({ refresh() }, 400L)
     }
@@ -2195,11 +2215,11 @@ class MainActivity : Activity() {
 
     private fun refresh() {
         val accOn = isAccessibilityOn()
-        accState?.text = if (accOn) "已开启" else "未开启"
+        accState?.text = L.tr(this, if (accOn) "已开启" else "未开启")
         accState?.setTextColor(color(if (accOn) R.color.ok else R.color.warn))
 
         val ovOn = Settings.canDrawOverlays(this)
-        ovState?.text = if (ovOn) "已开启" else "未开启"
+        ovState?.text = L.tr(this, if (ovOn) "已开启" else "未开启")
         ovState?.setTextColor(color(if (ovOn) R.color.ok else R.color.warn))
 
         val src = Prefs.srcLang
@@ -2248,7 +2268,7 @@ class MainActivity : Activity() {
         startSwitch?.isChecked = Prefs.translating
 
         val showing = OverlayService.isShowing()
-        showBtnRef?.text = if (showing) "关闭悬浮窗" else "显示悬浮窗"
+        showBtnRef?.text = L.tr(this, if (showing) "关闭悬浮窗" else "显示悬浮窗")
         showBtnRef?.background = rounded(if (showing) R.color.card else R.color.accent, 12f)
         showBtnRef?.setTextColor(color(if (showing) R.color.fg else R.color.bg))
     }
@@ -2374,7 +2394,7 @@ class MainActivity : Activity() {
             startActivityForResult(mpm.createScreenCaptureIntent(), REQ_OCR)
         } catch (ex: Throwable) {
             Log.w(TAG, "MainActivity@969: " + ex.message)
-            toast("无法请求截屏权限：" + (ex.message ?: ""))
+            toast((if (L.isEn(this)) "Cannot request screen capture: " else "无法请求截屏权限：") + (ex.message ?: ""))
         }
     }
 
@@ -2390,7 +2410,10 @@ class MainActivity : Activity() {
         val need = LanguagePack.neededModels(src, tgt).size
         packState?.text = L.tr(this, "下载中")
         packState?.setTextColor(color(R.color.accent))
-        if (need > 1) toast("需要下载 $need 个模型（约 ${need * 35}MB，含英语中转）")
+        if (need > 1) toast(
+            if (L.isEn(this)) "Downloading $need models (~${need * 35} MB, includes the English pivot)"
+            else "需要下载 $need 个模型（约 ${need * 35}MB，含英语中转）"
+        )
         LanguagePack.download(src, tgt) { ok, msg ->
             runOnUiThread {
                 packState?.text = msg

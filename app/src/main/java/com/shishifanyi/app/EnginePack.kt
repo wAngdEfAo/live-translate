@@ -65,6 +65,12 @@ object EnginePack {
      * 否则会跟 UI 导入 / 下载后导入互删。同一个进程里两条导入路径还靠 [importZip] 的锁串行化。
      */
     @Synchronized
+    /** 文案本地化：英文界面用 en，否则用 zh。 */
+    private fun t(zh: String, en: String): String =
+        if (L.isEn(AppCore.context())) en else zh
+
+    private fun isEnUi(): Boolean = L.isEn(AppCore.context())
+
     fun sweepOrphans(ctx: Context) {
         try {
             val dir = packsDir(ctx)
@@ -255,7 +261,7 @@ object EnginePack {
     @Synchronized
     fun importZip(ctx: Context, open: () -> java.io.InputStream?): Pair<Boolean, String> {
         val rootDir = root(ctx)
-        if (!rootDir.exists() && !rootDir.mkdirs()) return false to "无法创建模型目录"
+        if (!rootDir.exists() && !rootDir.mkdirs()) return false to t("无法创建模型目录", "Cannot create the model directory")
         sweepOrphans(ctx)
         manifestSizes(ctx)
         val avail = try {
@@ -264,13 +270,13 @@ object EnginePack {
             Long.MAX_VALUE
         }
         val staging = File(rootDir, ".staging-" + System.currentTimeMillis())
-        if (!staging.mkdirs()) return false to "无法创建临时目录"
+        if (!staging.mkdirs()) return false to t("无法创建临时目录", "Cannot create a temporary directory")
 
         var count = 0
         var written = 0L
         var skipped = 0
         try {
-            val raw = open() ?: return false to "读不到文件"
+            val raw = open() ?: return false to t("读不到文件", "Cannot read the file")
             ZipInputStream(BufferedInputStream(raw)).use { zis ->
                 var e: ZipEntry? = zis.nextEntry
                 while (e != null) {
@@ -316,7 +322,7 @@ object EnginePack {
 
             if (count == 0) {
                 staging.deleteRecursively()
-                return false to "这个 zip 里没有模型文件（跳过 $skipped 个条目）"
+                return false to if (isEnUi()) "No model files in this zip ($skipped entries skipped)" else "这个 zip 里没有模型文件（跳过 $skipped 个条目）"
             }
 
             // 校验：清单存在就逐文件核 size + sha256
@@ -372,7 +378,7 @@ object EnginePack {
             }
             if (promoted.isEmpty()) {
                 staging.deleteRecursively()
-                return false to "写入了 $count 个文件，但没有一个方向是完整的（已回滚）"
+                return false to if (isEnUi()) "Wrote $count files but no direction is complete (rolled back)" else "写入了 $count 个文件，但没有一个方向是完整的（已回滚）"
             }
             // 清单一起搬过去，下次 isInstalled 就能核对大小
             if (stagedManifest.isFile) {
@@ -383,7 +389,11 @@ object EnginePack {
             OnnxEngine.invalidateInstalled()
             val total = installed(ctx)
             val names = total.joinToString("、") { pairName(it.first) + " " + mb(it.second) }
-            return true to "导入完成：$names" + if (skipped > 0) "（跳过 $skipped 个无关条目）" else ""
+            return true to if (isEnUi()) {
+                "Import complete: $names" + if (skipped > 0) " ($skipped unrelated entries skipped)" else ""
+            } else {
+                "导入完成：$names" + if (skipped > 0) "（跳过 $skipped 个无关条目）" else ""
+            }
         } catch (t: Throwable) {
             Log.w(TAG, "导入失败: " + t.message)
             staging.deleteRecursively()

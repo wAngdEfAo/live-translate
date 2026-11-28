@@ -137,8 +137,8 @@ object EngineDownloader {
             // 完成值，grew 全程为 false，仅 Wi-Fi 守卫整段失效
             Prefs.engineDlBytes = 0L
             val req = DownloadManager.Request(Uri.parse(url))
-                .setTitle("实时翻译 · 高精度模型包")
-                .setDescription("英→中 / 中→英，约 294MB")
+                .setTitle(L.tr(ctx, "实时翻译 · 高精度模型包"))
+                .setDescription(L.tr(ctx, "英→中 / 中→英，约 294MB"))
                 .setNotificationVisibility(
                     DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
                 )
@@ -222,17 +222,36 @@ object EngineDownloader {
         }
     }
 
-    private fun reasonText(reason: Int): String = when (reason) {
-        DownloadManager.ERROR_INSUFFICIENT_SPACE -> "存储空间不足"
-        DownloadManager.ERROR_FILE_ERROR -> "写入失败"
-        DownloadManager.ERROR_UNHANDLED_HTTP_CODE -> "服务器返回异常"
-        DownloadManager.ERROR_HTTP_DATA_ERROR -> "传输中断"
-        DownloadManager.ERROR_TOO_MANY_REDIRECTS -> "重定向过多"
-        DownloadManager.ERROR_CANNOT_RESUME -> "无法续传"
-        DownloadManager.ERROR_DEVICE_NOT_FOUND -> "存储不可用"
-        DownloadManager.ERROR_FILE_ALREADY_EXISTS -> "文件已存在"
-        DownloadManager.ERROR_UNKNOWN -> "未知错误"
-        else -> "错误码 $reason"
+    // 原因文案要在英文界面下也是英文，否则会拼出「Download failed: 存储空间不足」这种中英混排
+    private fun reasonText(reason: Int): String {
+        val en = L.isEn(AppCore.context())
+        return if (en) {
+            when (reason) {
+                DownloadManager.ERROR_INSUFFICIENT_SPACE -> "Not enough storage"
+                DownloadManager.ERROR_FILE_ERROR -> "Write failed"
+                DownloadManager.ERROR_UNHANDLED_HTTP_CODE -> "Server error"
+                DownloadManager.ERROR_HTTP_DATA_ERROR -> "Transfer interrupted"
+                DownloadManager.ERROR_TOO_MANY_REDIRECTS -> "Too many redirects"
+                DownloadManager.ERROR_CANNOT_RESUME -> "Cannot resume"
+                DownloadManager.ERROR_DEVICE_NOT_FOUND -> "Storage unavailable"
+                DownloadManager.ERROR_FILE_ALREADY_EXISTS -> "File already exists"
+                DownloadManager.ERROR_UNKNOWN -> "Unknown error"
+                else -> "Error code $reason"
+            }
+        } else {
+            when (reason) {
+                DownloadManager.ERROR_INSUFFICIENT_SPACE -> "存储空间不足"
+                DownloadManager.ERROR_FILE_ERROR -> "写入失败"
+                DownloadManager.ERROR_UNHANDLED_HTTP_CODE -> "服务器返回异常"
+                DownloadManager.ERROR_HTTP_DATA_ERROR -> "传输中断"
+                DownloadManager.ERROR_TOO_MANY_REDIRECTS -> "重定向过多"
+                DownloadManager.ERROR_CANNOT_RESUME -> "无法续传"
+                DownloadManager.ERROR_DEVICE_NOT_FOUND -> "存储不可用"
+                DownloadManager.ERROR_FILE_ALREADY_EXISTS -> "文件已存在"
+                DownloadManager.ERROR_UNKNOWN -> "未知错误"
+                else -> "错误码 $reason"
+            }
+        }
     }
 
     /**

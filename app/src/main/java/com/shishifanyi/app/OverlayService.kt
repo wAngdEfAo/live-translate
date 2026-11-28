@@ -90,6 +90,32 @@ class OverlayService : Service() {
             inst?.updateNotification()
             inst?.renderBlocks(emptyList())
         }
+
+        /**
+         * 界面语言变了：按钮文字在创建时就固化了，只能重建控制条；
+         * 常驻通知的标题/正文也要一起刷新，否则切完语言悬浮条还是旧语言。
+         */
+        fun onLanguageChanged() {
+            val i = inst ?: return
+            i.main.post {
+                try {
+                    i.bar?.let { v ->
+                        try {
+                            i.wm.removeView(v)
+                        } catch (t: Throwable) {
+                            // 已经不在窗口上了，忽略
+                        }
+                    }
+                    i.bar = null
+                    i.addBar()
+                    i.placeBar()
+                    i.refreshToggle()
+                    i.updateNotification()
+                } catch (t: Throwable) {
+                    Log.w("Overlay", "重建控制条失败: " + t.message)
+                }
+            }
+        }
     }
 
     private lateinit var wm: WindowManager
@@ -227,7 +253,7 @@ class OverlayService : Service() {
         // 用户没有手动摆过控制条时，让它跟着区域走（切换上/下、拖边界都要跟着挪）
         if (!barCustomized()) placeBar()
         val pct = Math.round(Prefs.regionRatio * 100).toString()
-        lineLabel?.text = pct + "% " + (if (Prefs.regionFromTop) "上" else "下")
+        lineLabel?.text = pct + "% " + L.tr(this, if (Prefs.regionFromTop) "上" else "下")
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -489,7 +515,7 @@ class OverlayService : Service() {
             Prefs.regionFromTop = !Prefs.regionFromTop
             AppCore.resetDedupe()
             updateRegion()
-            dirBtn?.text = if (Prefs.regionFromTop) "上↓" else "下↑"
+            dirBtn?.text = L.tr(this, if (Prefs.regionFromTop) "上↓" else "下↑")
             ScreenReaderService.requestCapture()
         }
         row.addView(dirBtn)
@@ -913,7 +939,7 @@ class OverlayService : Service() {
         head.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
         val close = TextView(this)
-        close.text = "收起"
+        close.text = L.tr(this, "收起")
         close.textSize = 11f
         close.setTextColor(0xFF6FB4FF.toInt())
         close.isClickable = true
@@ -990,7 +1016,7 @@ class OverlayService : Service() {
             if (Build.VERSION.SDK_INT >= 26) {
                 val nm = getSystemService(NotificationManager::class.java)
                 if (nm.getNotificationChannel(CH_ID) == null) {
-                    val ch = NotificationChannel(CH_ID, "覆盖翻译", NotificationManager.IMPORTANCE_MIN)
+                    val ch = NotificationChannel(CH_ID, L.tr(this, "覆盖翻译"), NotificationManager.IMPORTANCE_MIN)
                     ch.setShowBadge(false)
                     nm.createNotificationChannel(ch)
                 }
@@ -1024,20 +1050,27 @@ class OverlayService : Service() {
             Notification.Builder(this)
 
         val acc = accEnabled()
+        val en = L.isEn(this)
         val title = when {
-            !acc -> "无障碍已关闭"
-            !Prefs.translating -> "翻译已暂停"
-            else -> "覆盖翻译运行中"
+            !acc -> if (en) "Accessibility is off" else "无障碍已关闭"
+            !Prefs.translating -> if (en) "Translation paused" else "翻译已暂停"
+            else -> if (en) "Overlay translation running" else "覆盖翻译运行中"
         }
         val text = when {
-            !acc -> "点此重新开启无障碍取词"
-            !Prefs.translating -> "点此回到设置"
+            !acc -> if (en) "Tap to re-enable text capture" else "点此重新开启无障碍取词"
+            !Prefs.translating -> if (en) "Tap to open settings" else "点此回到设置"
             else -> {
                 // 比例与方向都是用户可改的，写死 60% 对不上实际处理区域
                 val pct = Math.round(Prefs.regionRatio * 100)
-                val where = if (Prefs.regionFromTop) "上方" else "下方"
-                "屏幕" + where + pct + "% 区域显示" +
-                    (if (Prefs.tgtLang == Languages.TARGET_EN) "英文" else "中文")
+                if (en) {
+                    val where = if (Prefs.regionFromTop) "top" else "bottom"
+                    "Showing " + (if (Prefs.tgtLang == Languages.TARGET_EN) "English" else "Chinese") +
+                        " over the " + where + " " + pct + "% of the screen"
+                } else {
+                    val where = if (Prefs.regionFromTop) "上方" else "下方"
+                    "屏幕" + where + pct + "% 区域显示" +
+                        (if (Prefs.tgtLang == Languages.TARGET_EN) "英文" else "中文")
+                }
             }
         }
 
@@ -1061,7 +1094,7 @@ class OverlayService : Service() {
     }
 
     private fun refreshToggle() {
-        toggleBtn?.text = if (Prefs.translating) "暂停" else "开始"
+        toggleBtn?.text = L.tr(this, if (Prefs.translating) "暂停" else "开始")
         toggleBtn?.setTextColor(if (Prefs.translating) 0xFF6FB4FF.toInt() else 0xFF3DD68C.toInt())
     }
 

@@ -144,7 +144,7 @@ class OcrService : Service() {
             if (Build.VERSION.SDK_INT >= 26) {
                 val nm = getSystemService(NotificationManager::class.java)
                 if (nm.getNotificationChannel(CH_ID) == null) {
-                    val ch = NotificationChannel(CH_ID, "截屏识别", NotificationManager.IMPORTANCE_MIN)
+                    val ch = NotificationChannel(CH_ID, L.tr(this, "截屏识别"), NotificationManager.IMPORTANCE_MIN)
                     ch.setShowBadge(false)
                     nm.createNotificationChannel(ch)
                 }
@@ -156,8 +156,8 @@ class OcrService : Service() {
                 Notification.Builder(this)
 
             val n = builder
-                .setContentTitle("实时翻译")
-                .setContentText("截屏识别待命")
+                .setContentTitle(L.tr(this, "实时翻译"))
+                .setContentText(L.tr(this, "截屏识别待命"))
                 .setSmallIcon(android.R.drawable.ic_menu_view)
                 .setOngoing(true)
                 .build()

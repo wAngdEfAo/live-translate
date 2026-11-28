@@ -305,11 +305,11 @@ class AboutActivity : Activity() {
         try {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         } catch (t: Throwable) {
-            toast("没有可用的浏览器，地址：" + url)
+            toast((if (L.isEn(this)) "No browser available: " else "没有可用的浏览器，地址：") + url)
         }
     }
 
     private fun toast(msg: String) {
-        android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_SHORT).show()
+        android.widget.Toast.makeText(this, L.tr(this, msg), android.widget.Toast.LENGTH_SHORT).show()
     }
 }
