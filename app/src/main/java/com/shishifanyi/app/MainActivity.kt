@@ -583,7 +583,8 @@ class MainActivity : Activity() {
         curRow.setPadding(0, 0, 0, dp(6f))
         card.addView(curRow)
 
-        currentLangLabel = text("当前：英语 → 中文", 12f, R.color.fg_dim, false)
+        // 初值留空：真正的文案由 refreshLangRows() 写入，写死一句中文只会在刷新前闪一下
+        currentLangLabel = text("", 12f, R.color.fg_dim, false)
         curRow.addView(currentLangLabel, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
         // 「自动检测」的说明用常驻文本，不用 toast——文案太长，toast 一定会被截断
@@ -2026,7 +2027,13 @@ class MainActivity : Activity() {
         card.addView(text("反馈", 15f, R.color.fg, true))
         card.addView(
             text(
-                "版本 " + versionLabel() + "。遇到问题请写清现象与复现步骤；版本、系统、机型会自动带上。",
+                if (L.isEn(this)) {
+                    "Version " + versionLabel() +
+                        ". When reporting a problem, describe what happened and how to reproduce it — " +
+                        "version, Android release and device model are filled in automatically."
+                } else {
+                    "版本 " + versionLabel() + "。遇到问题请写清现象与复现步骤；版本、系统、机型会自动带上。"
+                },
                 12f, R.color.fg_dim, false
             ).apply { setPadding(0, dp(6f), 0, dp(10f)) }
         )

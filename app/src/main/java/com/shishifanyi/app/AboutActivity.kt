@@ -132,9 +132,17 @@ class AboutActivity : Activity() {
         // 许可
         card(root, "许可") {
             it.addView(text(
-                "本应用代码采用 MIT 许可，可自由使用、修改、分发与商用，保留版权声明即可。\n" +
-                    "APK 内打包的 Google ML Kit 组件受 Google 自身条款约束；" +
-                    "高精度模型为 Helsinki-NLP 的 OPUS-MT，许可 CC-BY 4.0，分发需保留署名。",
+                if (L.isEn(this)) {
+                    "This app's code is MIT-licensed: free to use, modify, distribute and sell, " +
+                        "as long as the copyright notice is kept.\n" +
+                        "The bundled Google ML Kit components are governed by Google's own terms; " +
+                        "the high-accuracy model is Helsinki-NLP's OPUS-MT under CC-BY 4.0, " +
+                        "which requires attribution when redistributed."
+                } else {
+                    "本应用代码采用 MIT 许可，可自由使用、修改、分发与商用，保留版权声明即可。\n" +
+                        "APK 内打包的 Google ML Kit 组件受 Google 自身条款约束；" +
+                        "高精度模型为 Helsinki-NLP 的 OPUS-MT，许可 CC-BY 4.0，分发需保留署名。"
+                },
                 12f, R.color.fg_dim, false
             ))
         }
