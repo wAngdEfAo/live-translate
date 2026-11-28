@@ -42,11 +42,14 @@ adb shell pm grant com.shishifanyi.app android.permission.WRITE_SECURE_SETTINGS
 - Android SDK：platform 36、build-tools 36.0.0
 - Gradle 8.11.1
 
-改过界面文案后建议跑一遍编辑器自检，确认英文界面没有遗漏：
+改过界面文案后建议跑一遍自检，确认英文界面没有遗漏：
 
 ```bash
-python tools/check_i18n.py          # A 缺词条 / B 含插值需显式分支 / C 直接赋值未走字典
+python tools/check_i18n.py             # A 缺词条 / B 含插值需显式分支 / C 直接赋值未走字典
+python tools/check_i18n.py --selftest  # 注入探针，验证脚本本身还有效
 ```
+
+扫的是目录下全部 `.kt`（新增文件自动纳入），A/B/C 任一非空即退出码 1，可直接接 CI。
 
 ```bash
 echo "sdk.dir=/path/to/Android/Sdk" > local.properties

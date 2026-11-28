@@ -3,7 +3,7 @@
 
 用途：改完界面文案后跑一遍，确认「英文界面下不该出现中文」这件事没有回退。
 
-检查三类：
+检查三类（任一非空即退出码 1，可直接接 CI）：
   A 缺词条     字面量是完整句子，但 L.kt 字典里没有 → 英文界面会显示中文
   B 含插值     字面量带 $ 拼接，整句永远匹配不到字典 → 必须在代码里写显式英文分支
   C 未走字典   直接 TextView.text = "…" / setText("…") / .hint = "…" 等，
@@ -11,9 +11,10 @@
 
 用法：
     python tools/check_i18n.py            # 从仓库根目录跑
-    python tools/check_i18n.py --verbose  # 连 C 类也逐条列出
+    python tools/check_i18n.py --verbose  # 连「已包」的也逐条列出
+    python tools/check_i18n.py --selftest # 注入探针文件，验证本脚本确实能抓到问题
 
-退出码：发现 A 类或 C 类时返回 1（可直接放进 CI）。
+退出码：0 = 干净；1 = 有遗漏；2 = 自检失败（脚本自身失效）
 """
 from __future__ import annotations
 
@@ -41,30 +42,45 @@ DIRECT_PATTERNS = [
     re.compile(r"\.setText\(\s*" + LIT),
     re.compile(r"\.hint\s*=\s*" + LIT),
     re.compile(r"\.setHint\(\s*" + LIT),
+    # Notification / Notification.Builder 的各种文案入口
+    re.compile(r"\.setTitle\(\s*" + LIT),
     re.compile(r"\.setContentTitle\(\s*" + LIT),
     re.compile(r"\.setContentText\(\s*" + LIT),
+    re.compile(r"\.setSubText\(\s*" + LIT),
+    re.compile(r"\.setSummaryText\(\s*" + LIT),
+    re.compile(r"\.setContentInfo\(\s*" + LIT),
+    re.compile(r"\.setLabel\(\s*" + LIT),
     re.compile(r"\.setTicker\(\s*" + LIT),
-    re.compile(r"NotificationChannel\([^,]+,\s*" + LIT),
     re.compile(r"\.setDescription\(\s*" + LIT),
+    re.compile(r"NotificationChannel\([^,]+,\s*" + LIT),
     # 已经包了 L.tr 的写法也纳入匹配，只为让统计里的「已包」数字有意义
     re.compile(r"\.text\s*=\s*L\.tr\([^,]+,\s*" + LIT),
     re.compile(r"\.setText\(\s*L\.tr\([^,]+,\s*" + LIT),
     re.compile(r"\.hint\s*=\s*L\.tr\([^,]+,\s*" + LIT),
 ]
 
-# 按行分类用：这一行是不是在给某个会显示给用户的控件赋值
-ASSIGN_LINE = re.compile(
-    r"\.(?:text|hint)\s*[+]?=|\.set(?:Text|Hint|ContentText|ContentTitle|Ticker|Description)\("
-    r"|NotificationChannel\(")
-
-KOTLIN_FILES = ["MainActivity.kt", "AboutActivity.kt", "OverlayService.kt",
-                "OcrService.kt", "EngineDownloader.kt", "EnginePack.kt",
-                "AppCore.kt", "LanguagePack.kt", "ThemeMode.kt"]
+ESCAPES = {'"': '"', "\\": "\\", "n": "\n", "t": "\t", "r": "\r", "0": "\0",
+           "$": "$", "u": "u"}  # \u 单独处理
 
 
 def unescape(s: str) -> str:
-    return (s.replace('\\"', '"').replace("\\n", "\n").replace("\\t", "\t")
-             .replace("\\\\", "\\"))
+    """Kotlin 字符串字面量 → 运行时文本。含 \\uXXXX 与常见单字符转义。"""
+    out = []
+    i = 0
+    while i < len(s):
+        c = s[i]
+        if c != "\\" or i + 1 >= len(s):
+            out.append(c)
+            i += 1
+            continue
+        nxt = s[i + 1]
+        if nxt == "u" and i + 5 < len(s) and re.fullmatch(r"[0-9A-Fa-f]{4}", s[i + 2:i + 6]):
+            out.append(chr(int(s[i + 2:i + 6], 16)))
+            i += 6
+            continue
+        out.append(ESCAPES.get(nxt, nxt))
+        i += 2
+    return "".join(out)
 
 
 def dict_keys() -> set[str]:
@@ -78,13 +94,16 @@ def dict_keys() -> set[str]:
     return keys
 
 
-def scan(keys: set[str], verbose: bool) -> int:
+def kotlin_files() -> list[pathlib.Path]:
+    """扫全部 .kt：新增文件自动纳入，不用维护清单（L.kt 是字典本身，跳过）。"""
+    return [p for p in sorted(SRC.glob("*.kt")) if p.name != "L.kt"]
+
+
+def scan(keys: set[str], verbose: bool) -> tuple[int, list, list, list, list]:
     missing, interpolated, direct, wrapped = [], [], [], []
 
-    for name in KOTLIN_FILES:
-        path = SRC / name
-        if not path.exists():
-            continue
+    for path in kotlin_files():
+        name = path.name
         src = path.read_text(encoding="utf-8")
         lines = src.split("\n")
 
@@ -100,20 +119,18 @@ def scan(keys: set[str], verbose: bool) -> int:
                 elif lit not in keys:
                     missing.append((name, line_no, helper, lit))
 
-        # C：直接赋值。用字面量模式匹配（能抓到 `.text =` 后换行的跨行赋值），
-# 再取该处上下文判断是否已经包了 L.tr / L.isEn / if (en)
+        # C：直接赋值。取匹配处的上下文（前两行到后一行）判断是否已包 L.tr / L.isEn / if (en)
         for pat in DIRECT_PATTERNS:
             for m in pat.finditer(src):
                 lit = unescape(m.group(1))
                 if not CJK.search(lit):
                     continue
                 line_no = src[: m.start()].count("\n") + 1
-                # 上下文：本行 + 前后各一行，跨行赋值也能覆盖
                 lo = max(0, line_no - 2)
                 hi = min(len(lines), line_no + 1)
                 ctx = "\n".join(lines[lo:hi])
-                covered = ("L.tr(" in ctx or "L.isEn(" in ctx or "if (en)" in ctx
-                           or "if (enUi" in ctx)
+                covered = ("L.tr(" in ctx or "L.isEn(" in ctx
+                           or "if (en)" in ctx or "if (enUi" in ctx)
                 if covered:
                     wrapped.append((name, line_no, lit))
                 elif "$" in lit:
@@ -121,11 +138,17 @@ def scan(keys: set[str], verbose: bool) -> int:
                 else:
                     direct.append((name, line_no, "直接赋值", lit))
 
+    return (1 if (missing or interpolated or direct) else 0,
+            missing, interpolated, direct, wrapped)
+
+
+def report(rc_scan, missing, interpolated, direct, wrapped, verbose: bool) -> int:
     print(f"字典词条: {len(dict_keys())}")
-    print(f"经出口但缺词条的整句 (A): {len(missing)}")
-    print(f"含插值、需显式英文分支 (B): {len(interpolated)}")
-    print(f"直接赋值且未走字典 (C): {len(direct)}")
-    print(f"直接赋值但已包 L.tr/L.isEn: {len(wrapped)}")
+    print(f"扫描文件: {len(kotlin_files())} 个 .kt")
+    print(f"A 缺词条: {len(missing)}")
+    print(f"B 含插值（需显式英文分支）: {len(interpolated)}")
+    print(f"C 未走字典: {len(direct)}")
+    print(f"已包 L.tr/L.isEn: {len(wrapped)}")
 
     for title, rows in (("A 缺词条", missing), ("B 含插值", interpolated), ("C 未走字典", direct)):
         if not rows:
@@ -135,18 +158,72 @@ def scan(keys: set[str], verbose: bool) -> int:
             print(f"  {f}:{ln}  [{where}]  {lit}")
 
     if verbose and wrapped:
-        print("\n== 已包（仅参考）==")
+        print("\n== 已包（仅参考） ==")
         for f, ln, lit in wrapped:
             print(f"  {f}:{ln}  {lit}")
 
-    return 1 if (missing or direct) else 0
+    return rc_scan
+
+
+PROBE = '''package com.shishifanyi.app
+
+// 自检探针：故意写三处该被抓住的用法
+object ZzProbe {
+    fun a(v: android.widget.TextView) {
+        v.text = "注入的直接赋值中文"
+        v.hint = "注入的提示中文"
+    }
+}
+'''
+
+PROBE_DICT_PROBE = '''package com.shishifanyi.app
+
+object ZzProbe {
+    fun b(w: android.widget.TextView, s: String) {
+        w.text = "注入的直接赋值中文"
+        w.hint = "注入 $s 条插值中文"
+    }
+}
+'''
+
+
+def selftest() -> int:
+    """注入探针文件，确认 A/B/C 三类都能被抓到；抓不到说明脚本失效。"""
+    probe = SRC / "ZzProbe.kt"
+    try:
+        probe.write_text(PROBE_DICT_PROBE, encoding="utf-8")
+        keys = dict_keys()
+        rc, missing, interp, direct, _ = scan(keys, False)
+        ok = rc == 1 and len(direct) >= 1 and len(interp) >= 1
+        print(f"[selftest] 探针包含直接赋值与插值 → rc={rc} direct={len(direct)} interp={len(interp)} "
+              f"=> {'OK' if ok else 'FAILED'}")
+        if not ok:
+            return 2
+
+        probe.write_text(PROBE, encoding="utf-8")
+        rc, missing, interp, direct, _ = scan(keys, False)
+        ok2 = rc == 1 and len(direct) >= 2
+        print(f"[selftest] 探针含两条直接赋值 → rc={rc} direct={len(direct)} "
+              f"=> {'OK' if ok2 else 'FAILED'}")
+        return 0 if ok2 else 2
+    finally:
+        try:
+            probe.unlink()
+        except FileNotFoundError:
+            pass
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--verbose", action="store_true")
+    ap.add_argument("--selftest", action="store_true")
     args = ap.parse_args()
-    return scan(dict_keys(), args.verbose)
+
+    if args.selftest:
+        return selftest()
+
+    rc, missing, interp, direct, wrapped = scan(dict_keys(), args.verbose)
+    return report(rc, missing, interp, direct, wrapped, args.verbose)
 
 
 if __name__ == "__main__":

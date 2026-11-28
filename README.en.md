@@ -56,8 +56,12 @@ Requirements:
 After touching UI strings, run the self-check to make sure the English UI has no gaps:
 
 ```bash
-python tools/check_i18n.py          # A missing entry / B interpolated (needs explicit branch) / C direct assignment
+python tools/check_i18n.py             # A missing entry / B interpolated (needs explicit branch) / C direct assignment
+python tools/check_i18n.py --selftest  # inject a probe file to prove the checker still works
 ```
+
+It scans every `.kt` in the package (new files are picked up automatically); any A/B/C finding
+exits with 1, so it drops straight into CI.
 
 ```bash
 echo "sdk.dir=/path/to/Android/Sdk" > local.properties
