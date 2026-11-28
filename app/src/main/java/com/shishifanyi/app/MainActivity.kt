@@ -503,8 +503,14 @@ class MainActivity : Activity() {
     private var currentLangLabel: TextView? = null
 
     /** 目标语言的显示名。 */
-    private fun targetName(code: String) =
-        if (code == Languages.TARGET_EN) "英文" else "中文"
+    private fun targetName(code: String): String {
+        val en = L.isEn(this)
+        return if (code == Languages.TARGET_EN) {
+            if (en) "English" else "英文"
+        } else {
+            if (en) "Chinese" else "中文"
+        }
+    }
 
     /** 目标语言选择按钮。 */
     private val tgtChips = LinkedHashMap<String, TextView>()
@@ -653,8 +659,9 @@ class MainActivity : Activity() {
         val tgt = Prefs.tgtLang
         // 自动检测排第一，其余按 Languages 里的顺序（常用在前）
         val entries = ArrayList<Pair<String, String>>(Languages.ALL.size)
-        entries.add("auto" to "自动检测")
-        for (l in Languages.sourcesFor(tgt)) entries.add(l.code to l.name)
+        entries.add("auto" to L.tr(this, "自动检测"))
+        // 英文界面用 Locale 生成的英文语言名，中文界面沿用 Languages 里的中文名
+        for (l in Languages.sourcesFor(tgt)) entries.add(l.code to L.langName(this, l.code))
 
         for ((code, name) in entries) {
             val row = LinearLayout(this)
@@ -769,7 +776,7 @@ class MainActivity : Activity() {
                     return@runOnUiThread
                 }
                 if (blockedByWifiOnly()) return@runOnUiThread
-                packState?.text = "下载中"
+                packState?.text = L.tr(this, "下载中")
                 packState?.setTextColor(color(R.color.accent))
                 val need = LanguagePack.neededModels(code, tgt).size
                 toast(
@@ -797,8 +804,8 @@ class MainActivity : Activity() {
     private fun refreshLangRows() {
         val cur = Prefs.srcLang
         val tgt = Prefs.tgtLang
-        val curName = if (cur == "auto") "自动检测" else Languages.name(cur)
-        currentLangLabel?.text = "当前：$curName → " + targetName(tgt)
+        val curName = if (cur == "auto") L.tr(this, "自动检测") else L.langName(this, cur)
+        currentLangLabel?.text = (if (L.isEn(this)) "Current: $curName → " else "当前：$curName → ") + targetName(tgt)
         // 自动检测的说明跟着当前选择走；换成具体语言就收起来
         if (cur == "auto") showAutoHint(tgt) else autoHint?.visibility = View.GONE
 
@@ -816,7 +823,7 @@ class MainActivity : Activity() {
         // 「自动检测」那行没有模型，状态直接在这里写
         val autoPair = langRows["auto"]
         val autoOn = cur == "auto"
-        autoPair?.first?.text = if (autoOn) "使用中 " else ""
+        autoPair?.first?.text = if (autoOn) L.tr(this, "使用中 ") else ""
         autoPair?.first?.setTextColor(color(if (autoOn) R.color.accent else R.color.fg_dim))
 
         // 上一轮还没回来就别再叠一轮：onResume 会反复触发，58 次 IPC 不该排队复制；
@@ -851,13 +858,13 @@ class MainActivity : Activity() {
         val state = pair.first
         val action = pair.second
         val isCur = code == Prefs.srcLang
-        state.text = if (isCur) "使用中 " else ""
+        state.text = if (isCur) L.tr(this, "使用中 ") else ""
         state.setTextColor(color(if (isCur) R.color.accent else R.color.fg_dim))
         if (code == Languages.TARGET_EN) {
             // 英语是枢纽：它自己没有独立模型，这一行要的是「目标语言」模型。
             // 删它等于删掉整个目标语言包，deleteSource 也会直接拒绝，
             // 所以这里不提供「删除」，只给下载/已就绪。
-            action.text = if (ready) "已就绪" else "下载"
+            action.text = L.tr(this, if (ready) "已就绪" else "下载")
             action.isClickable = !ready
             action.setTextColor(color(if (ready) R.color.ok else R.color.fg_dim))
             action.background = rounded2(tintBg(), 8f)
@@ -1369,20 +1376,25 @@ class MainActivity : Activity() {
                 onnxTestOut?.text = if (err != null) {
                     err
                 } else {
+                    val en = L.isEn(this)
                     val spans = StringBuilder()
-                    spans.append("排队 ").append(queued).append("ms")
-                    if (load > 0L) spans.append(" + 加载 ").append(load).append("ms")
-                    spans.append(" + 解码 ").append(decode).append("ms")
+                    spans.append(if (en) "queued " else "排队 ").append(queued).append("ms")
+                    if (load > 0L) spans.append(if (en) " + load " else " + 加载 ").append(load).append("ms")
+                    spans.append(if (en) " + decode " else " + 解码 ").append(decode).append("ms")
                     "→ " + out +
-                        "\n" + spans + "；输入 " + input.length + " 字符" +
-                        "\n" + pairName(key) + " 近 " + n + " 次解码：中位数 " + p50 + "ms" +
-                        "（min " + Latency.min(key) + " / max " + Latency.max(key) + "）" +
+                        "\n" + spans + (if (en) "; input " else "；输入 ") + input.length +
+                        (if (en) " chars" else " 字符") +
+                        "\n" + pairName(key) + (if (en) " decode, last " else " 近 ") + n +
+                        (if (en) " runs: median " else " 次解码：中位数 ") + p50 + "ms" +
+                        " (min " + Latency.min(key) + " / max " + Latency.max(key) + ")" +
                         (if (p50 > 3000L) {
-                            "\n提示：单句解码超过 3 秒，实时覆盖里大概率会超时回退 ML Kit"
+                            if (en) "\nNote: over 3 s per sentence — in the live overlay this will usually time out and fall back to ML Kit"
+                            else "\n提示：单句解码超过 3 秒，实时覆盖里大概率会超时回退 ML Kit"
                         } else {
                             ""
                         }) +
-                        "\n（每次都是真解码；中位数只算解码时间）"
+                        if (en) "\n(every run is a real decode; the median only counts decode time)"
+                        else "\n（每次都是真解码；中位数只算解码时间）"
                 }
             }
         }) { stage ->
@@ -1393,6 +1405,51 @@ class MainActivity : Activity() {
                 "decode" -> decodeAt[0] = now
             }
         }
+    }
+
+    /** 界面语言选择：跟随系统 / 中文 / English。改完重建 Activity。 */
+    private val langChips = LinkedHashMap<String, TextView>()
+
+    private fun languageRow(): LinearLayout {
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.gravity = Gravity.CENTER_VERTICAL
+        row.setPadding(dp(4f), 0, dp(4f), dp(6f))
+        row.addView(text("界面语言：", 13f, R.color.fg, false))
+        langChips.clear()
+        for (code in listOf(L.AUTO, L.ZH, L.EN)) {
+            val chip = TextView(this)
+            chip.text = when (code) {
+                L.ZH -> "中文"
+                L.EN -> "English"
+                else -> L.tr(this, "跟随系统")
+            }
+            chip.textSize = 12.5f
+            chip.gravity = Gravity.CENTER
+            chip.setPadding(dp(12f), dp(6f), dp(12f), dp(6f))
+            chip.isClickable = true
+            chip.setOnClickListener { applyUiLang(code) }
+            val lp = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            lp.rightMargin = dp(8f)
+            row.addView(chip, lp)
+            langChips[code] = chip
+        }
+        val cur = Prefs.uiLang
+        for ((code, chip) in langChips) {
+            val sel = code == cur
+            chip.setTextColor(color(if (sel) R.color.bg else R.color.fg_dim))
+            chip.background = if (sel) rounded(R.color.accent, 10f) else rounded2(tintBg(), 10f)
+        }
+        return row
+    }
+
+    private fun applyUiLang(code: String) {
+        if (Prefs.uiLang == code) return
+        Prefs.uiLang = code
+        recreate()
     }
 
     /** 主题选择：浅色 / 深色 / 跟随系统。改完重建 Activity（颜色是资源，不会自动重绘）。 */
@@ -1454,19 +1511,38 @@ class MainActivity : Activity() {
     private fun updateSectionSummaries() {
         if (secTransDesc == null && secAccessDesc == null) return
         val tgt = Prefs.tgtLang
-        val eng = if (Prefs.engine == Engines.ENGINE_ONNX) "高精度" else "标准"
+        val en = L.isEn(this)
+        val eng = if (Prefs.engine == Engines.ENGINE_ONNX) {
+            if (en) "high-accuracy" else "高精度"
+        } else {
+            if (en) "standard" else "标准"
+        }
         val translating = Prefs.translating
-        secTransDesc?.text = targetName(tgt) + " · 引擎 " + eng +
-            (if (translating) " · 翻译中" else " · 已暂停")
+        // 这几行是拼出来的，字典按整句匹配命中不了，只能按语言分开写
+        secTransDesc?.text = if (en) {
+            targetName(tgt) + " · engine " + eng + (if (translating) " · translating" else " · paused")
+        } else {
+            targetName(tgt) + " · 引擎 " + eng + (if (translating) " · 翻译中" else " · 已暂停")
+        }
 
         val acc = isAccessibilityOn()
         val ov = Settings.canDrawOverlays(this)
-        secAccessDesc?.text = "无障碍 " + (if (acc) "已开启" else "未开启") +
-            " · 悬浮窗 " + (if (ov) "已开启" else "未开启") +
-            " · OCR 兜底 " + (if (Prefs.ocrFallback) "开" else "关")
+        secAccessDesc?.text = if (en) {
+            "Accessibility " + (if (acc) "on" else "off") +
+                " · overlay " + (if (ov) "on" else "off") +
+                " · OCR fallback " + (if (Prefs.ocrFallback) "on" else "off")
+        } else {
+            "无障碍 " + (if (acc) "已开启" else "未开启") +
+                " · 悬浮窗 " + (if (ov) "已开启" else "未开启") +
+                " · OCR 兜底 " + (if (Prefs.ocrFallback) "开" else "关")
+        }
 
-        secAppearDesc?.text = "主题 " + ThemeMode.label(ThemeMode.current(this)) + " · 占用 / 导出 / 反馈"
-        secAboutDesc?.text = "版本 " + versionLabel()
+        secAppearDesc?.text = if (en) {
+            "Theme " + ThemeMode.label(ThemeMode.current(this)) + " · storage / export / feedback"
+        } else {
+            "主题 " + ThemeMode.label(ThemeMode.current(this)) + " · 占用 / 导出 / 反馈"
+        }
+        secAboutDesc?.text = (if (en) "version " else "版本 ") + versionLabel()
 
         if (Prefs.engine == Engines.ENGINE_ONNX && secTransDesc != null) {
             // 一次性算好基础文本并记下来：onCreate/onResume/showSection 会并发触发多次 refresh，
@@ -1477,7 +1553,7 @@ class MainActivity : Activity() {
                 val n = EnginePack.installed(this).size
                 runOnUiThread {
                     if (transSummaryBase == base) {
-                        secTransDesc?.text = base + "（已装 $n 个方向）"
+                        secTransDesc?.text = base + if (en) " ($n directions)" else "（已装 $n 个方向）"
                     }
                 }
             }.start()
@@ -1498,6 +1574,7 @@ class MainActivity : Activity() {
         card.layoutParams = lp
         card.addView(text("主题", 15f, R.color.fg, true))
         card.addView(appearanceRow())
+        card.addView(languageRow())
         card.addView(
             text(
                 "覆盖层控制条固定深色：它浮在任意内容（含白底网页）之上，浅色会看不清。",
@@ -1675,7 +1752,7 @@ class MainActivity : Activity() {
                     } else Prefs.srcLang
                     LanguagePack.verify(verifySrc, Prefs.tgtLang) { ok ->
                         runOnUiThread {
-                            packState?.text = if (ok) "已就绪" else "导入未生效"
+                            packState?.text = L.tr(this, if (ok) "已就绪" else "导入未生效")
                             packState?.setTextColor(color(if (ok) R.color.ok else R.color.warn))
                             toast(
                                 when {
@@ -1996,7 +2073,7 @@ class MainActivity : Activity() {
 
     private fun smallBtn(label: String, colorRes: Int, onClick: () -> Unit): TextView {
         val b = TextView(this)
-        b.text = label
+        b.text = L.tr(this, label)
         b.textSize = 12.5f
         b.gravity = Gravity.CENTER
         b.setTextColor(color(colorRes))
@@ -2015,7 +2092,7 @@ class MainActivity : Activity() {
     }
 
     private fun toast(msg: String) {
-        android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_SHORT).show()
+        android.widget.Toast.makeText(this, L.tr(this, msg), android.widget.Toast.LENGTH_SHORT).show()
     }
 
     /** 有 root 时开启无障碍：先读现有值，只追加自己这一条，不覆盖别人。 */
@@ -2089,7 +2166,8 @@ class MainActivity : Activity() {
 
     private fun text(s: String, sp: Float, colorRes: Int, bold: Boolean): TextView {
         val v = TextView(this)
-        v.text = s
+        // 界面文案的唯一出口：英文界面时按字典替换，没有词条的自动回退中文
+        v.text = L.tr(this, s)
         v.textSize = sp
         v.setTextColor(color(colorRes))
         if (bold) v.setTypeface(Typeface.DEFAULT_BOLD)
@@ -2128,12 +2206,12 @@ class MainActivity : Activity() {
         val tgt = Prefs.tgtLang
         if (src == "auto") {
             // 自动检测没有固定模型，要等检测出具体语言才知道下什么
-            packState?.text = "自动检测"
+            packState?.text = L.tr(this, "自动检测")
             packState?.setTextColor(color(R.color.accent))
             return finishRefresh()
         }
         if (LanguagePack.isReadyCached(src, tgt)) {
-            packState?.text = "已就绪"
+            packState?.text = L.tr(this, "已就绪")
             packState?.setTextColor(color(R.color.ok))
             return finishRefresh()
         }
@@ -2142,15 +2220,15 @@ class MainActivity : Activity() {
             runOnUiThread {
                 when {
                     downloaded -> {
-                        packState?.text = "已就绪"
+                        packState?.text = L.tr(this, "已就绪")
                         packState?.setTextColor(color(R.color.ok))
                     }
                     LanguagePack.busy -> {
-                        packState?.text = "下载中"
+                        packState?.text = L.tr(this, "下载中")
                         packState?.setTextColor(color(R.color.accent))
                     }
                     else -> {
-                        packState?.text = "未下载"
+                        packState?.text = L.tr(this, "未下载")
                         packState?.setTextColor(color(R.color.warn))
                     }
                 }
@@ -2310,7 +2388,7 @@ class MainActivity : Activity() {
             return
         }
         val need = LanguagePack.neededModels(src, tgt).size
-        packState?.text = "下载中"
+        packState?.text = L.tr(this, "下载中")
         packState?.setTextColor(color(R.color.accent))
         if (need > 1) toast("需要下载 $need 个模型（约 ${need * 35}MB，含英语中转）")
         LanguagePack.download(src, tgt) { ok, msg ->

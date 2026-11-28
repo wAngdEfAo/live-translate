@@ -647,7 +647,7 @@ class OverlayService : Service() {
 
     private fun barButton(label: String, color: Int, onClick: () -> Unit): TextView {
         val tv = TextView(this)
-        tv.text = label
+        tv.text = L.tr(this, label)
         tv.textSize = 11.5f
         tv.setTextColor(color)
         tv.setPadding(dp(9f), dp(5f), dp(9f), dp(5f))
@@ -907,7 +907,7 @@ class OverlayService : Service() {
         box.addView(head)
 
         val title = TextView(this)
-        title.text = "最近 ${snaps.size} 条译文"
+        title.text = if (L.isEn(this)) "Last ${snaps.size} translations" else "最近 ${snaps.size} 条译文"
         title.textSize = 12f
         title.setTextColor(0xFF9AA4B2.toInt())
         head.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
@@ -928,7 +928,11 @@ class OverlayService : Service() {
         for (i in snaps.indices) {
             val s = snaps[i]
             val rowHead = TextView(this)
-            rowHead.text = if (i == 0) "● 最新  ${s.time}" else "○ 历史 ${i + 1}  ${s.time}"
+            rowHead.text = if (i == 0) {
+                if (L.isEn(this)) "● newest  ${s.time}" else "● 最新  ${s.time}"
+            } else {
+                if (L.isEn(this)) "○ older ${i + 1}  ${s.time}" else "○ 历史 ${i + 1}  ${s.time}"
+            }
             rowHead.textSize = 10.5f
             rowHead.setTextColor(if (i == 0) 0xFF3DD68C.toInt() else 0xFFF5A524.toInt())
             rowHead.setPadding(0, if (i == 0) 0 else dp(10f), 0, dp(2f))

@@ -24,6 +24,9 @@ Chinese or English. Only the text areas are covered — blank space and images a
 - Automatic source-language detection across all 59 languages, with separate “auto → Chinese” and
   “auto → English” entry points
 - Language packs can be exported to / imported from a zip, so switching phones needs no re-download
+- **UI language can be switched**: Follow system / 中文 / English
+  (`Appearance, storage & feedback → Language`); the whole app and the overlay control bar switch
+  immediately
 - Privacy: translations live in memory only — never written to disk, never uploaded
 
 ## Install
@@ -177,7 +180,6 @@ can compile it and compare behaviour against the release APK.
 - “Auto detect” is still in testing: short or mixed-script text may be misdetected, producing wrong
   translations or extra latency
 - Released with a self-signed certificate, so the first install needs “unknown sources”
-- The UI is currently Chinese only
 
 ## Feedback
 

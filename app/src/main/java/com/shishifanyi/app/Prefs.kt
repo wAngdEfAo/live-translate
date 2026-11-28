@@ -91,6 +91,11 @@ object Prefs {
         get() = p.getLong("engine_dl_id", -1L)
         set(v) = p.edit().putLong("engine_dl_id", v).apply()
 
+    /** 界面语言：auto 跟随系统 / zh 中文 / en English。 */
+    var uiLang: String
+        get() = p.getString("ui_lang", "auto") ?: "auto"
+        set(v) = p.edit().putString("ui_lang", v).apply()
+
     /** 只用 Wi-Fi 下载模型包（默认开，294MB 不该走流量）。 */
     var engineWifiOnly: Boolean
         get() = p.getBoolean("engine_wifi_only", true)

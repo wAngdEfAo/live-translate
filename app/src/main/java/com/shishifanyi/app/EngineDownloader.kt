@@ -41,12 +41,16 @@ object EngineDownloader {
         val note: String? = null
     ) {
         fun text(): String = when {
-            failed != null -> "下载失败：$failed"
-            done -> "下载完成，正在导入…"
+            failed != null -> if (L.isEn(null)) "Download failed: $failed" else "下载失败：$failed"
+            done -> if (L.isEn(null)) "Download complete, importing…" else "下载完成，正在导入…"
             note != null -> note + "（" + EnginePack.mb(downloaded) + "/" + EnginePack.mb(total) + "）"
             running -> {
                 val pct = if (total > 0) (downloaded * 100 / total).toInt() else 0
-                "下载中 $pct%（" + EnginePack.mb(downloaded) + "/" + EnginePack.mb(total) + "）"
+                if (L.isEn(null)) {
+                    "Downloading $pct% (" + EnginePack.mb(downloaded) + "/" + EnginePack.mb(total) + ")"
+                } else {
+                    "下载中 $pct%（" + EnginePack.mb(downloaded) + "/" + EnginePack.mb(total) + "）"
+                }
             }
             else -> ""
         }

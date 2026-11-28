@@ -205,7 +205,7 @@ class AboutActivity : Activity() {
 
     private fun smallBtn(label: String, onClick: () -> Unit): TextView {
         val b = TextView(this)
-        b.text = label
+        b.text = L.tr(this, label)
         b.textSize = 12.5f
         b.gravity = Gravity.CENTER
         b.setTextColor(color(R.color.accent))
@@ -218,7 +218,7 @@ class AboutActivity : Activity() {
 
     private fun text(s: String, sp: Float, colorRes: Int, bold: Boolean): TextView {
         val v = TextView(this)
-        v.text = s
+        v.text = L.tr(this, s)
         v.textSize = sp
         v.setTextColor(color(colorRes))
         if (bold) v.setTypeface(Typeface.DEFAULT_BOLD)
