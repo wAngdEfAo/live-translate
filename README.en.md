@@ -53,6 +53,12 @@ Requirements:
 - Android SDK: platform 36, build-tools 36.0.0
 - Gradle 8.11.1
 
+After touching UI strings, run the self-check to make sure the English UI has no gaps:
+
+```bash
+python tools/check_i18n.py          # A missing entry / B interpolated (needs explicit branch) / C direct assignment
+```
+
 ```bash
 echo "sdk.dir=/path/to/Android/Sdk" > local.properties
 ./gradlew assembleDebug     # debug build: not minified, maps 1:1 to the source

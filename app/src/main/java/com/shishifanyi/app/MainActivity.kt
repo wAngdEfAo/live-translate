@@ -928,8 +928,10 @@ class MainActivity : Activity() {
                     lastDlBytes = 0L
                     Prefs.engineDlBytes = 0L
                     engineDlState?.setTextColor(color(R.color.warn))
-                    engineDlState?.text =
+                    engineDlState?.text = L.tr(
+                        this@MainActivity,
                         "已停止：当前不是 Wi-Fi（已开启「仅 Wi-Fi 下载」）。已下载的部分会被丢弃，回到 Wi-Fi 请重新点下载。"
+                    )
                     return
                 }
                 engineDlState?.setTextColor(color(if (st.failed != null) R.color.warn else R.color.fg_dim))

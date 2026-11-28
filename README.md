@@ -42,6 +42,12 @@ adb shell pm grant com.shishifanyi.app android.permission.WRITE_SECURE_SETTINGS
 - Android SDK：platform 36、build-tools 36.0.0
 - Gradle 8.11.1
 
+改过界面文案后建议跑一遍编辑器自检，确认英文界面没有遗漏：
+
+```bash
+python tools/check_i18n.py          # A 缺词条 / B 含插值需显式分支 / C 直接赋值未走字典
+```
+
 ```bash
 echo "sdk.dir=/path/to/Android/Sdk" > local.properties
 ./gradlew assembleDebug     # 调试包：不混淆，产物与源码一一对应
