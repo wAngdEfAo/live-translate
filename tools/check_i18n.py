@@ -53,10 +53,13 @@ DIRECT_PATTERNS = [
     re.compile(r"\.setTicker\(\s*" + LIT),
     re.compile(r"\.setDescription\(\s*" + LIT),
     re.compile(r"NotificationChannel\([^,]+,\s*" + LIT),
+    # Toast.makeText(ctx, "...", ...) —— 第一个参数是 Context，字面量在后面，且可能跨行
+    re.compile(r"\.makeText\([^)]*?" + LIT, re.S),
     # 已经包了 L.tr 的写法也纳入匹配，只为让统计里的「已包」数字有意义
     re.compile(r"\.text\s*=\s*L\.tr\([^,]+,\s*" + LIT),
     re.compile(r"\.setText\(\s*L\.tr\([^,]+,\s*" + LIT),
     re.compile(r"\.hint\s*=\s*L\.tr\([^,]+,\s*" + LIT),
+    re.compile(r"\.makeText\([^)]*?L\.tr\([^,]+,\s*" + LIT, re.S),
 ]
 
 ESCAPES = {'"': '"', "\\": "\\", "n": "\n", "t": "\t", "r": "\r", "0": "\0",
@@ -119,27 +122,40 @@ def scan(keys: set[str], verbose: bool) -> tuple[int, list, list, list, list]:
                 elif lit not in keys:
                     missing.append((name, line_no, helper, lit))
 
-        # C：直接赋值。取匹配处的上下文（前两行到后一行）判断是否已包 L.tr / L.isEn / if (en)
+        # C：直接赋值。取**整段匹配**的上下文判断是否已包 L.tr / L.isEn / if (en)：
+# 多行调用（如 Toast.makeText(\n ctx,\n "…"\n)）必须把整段都算进来
         for pat in DIRECT_PATTERNS:
             for m in pat.finditer(src):
                 lit = unescape(m.group(1))
                 if not CJK.search(lit):
                     continue
-                line_no = src[: m.start()].count("\n") + 1
-                lo = max(0, line_no - 2)
-                hi = min(len(lines), line_no + 1)
+                start_line = src[: m.start()].count("\n") + 1
+                end_line = src[: m.end()].count("\n") + 1
+                lo = max(0, start_line - 2)
+                hi = min(len(lines), end_line + 1)
                 ctx = "\n".join(lines[lo:hi])
                 covered = ("L.tr(" in ctx or "L.isEn(" in ctx
                            or "if (en)" in ctx or "if (enUi" in ctx)
                 if covered:
-                    wrapped.append((name, line_no, lit))
+                    wrapped.append((name, start_line, lit))
                 elif "$" in lit:
-                    interpolated.append((name, line_no, "直接赋值", lit))
+                    interpolated.append((name, start_line, "直接赋值", lit))
                 else:
-                    direct.append((name, line_no, "直接赋值", lit))
+                    direct.append((name, start_line, "直接赋值", lit))
+
+    # 同一处可能被多条正则命中（已包/未包两条都匹配），按 (文件, 行, 文本) 去重
+    def dedup(rows):
+        seen, out = set(), []
+        for r in rows:
+            key = (r[0], r[1], r[-1])
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append(r)
+        return out
 
     return (1 if (missing or interpolated or direct) else 0,
-            missing, interpolated, direct, wrapped)
+            dedup(missing), dedup(interpolated), dedup(direct), dedup(wrapped))
 
 
 def report(rc_scan, missing, interpolated, direct, wrapped, verbose: bool) -> int:
@@ -183,6 +199,14 @@ object ZzProbe {
         w.text = "注入的直接赋值中文"
         w.hint = "注入 $s 条插值中文"
     }
+
+    fun t(c: android.content.Context) {
+        android.widget.Toast.makeText(
+            c,
+            "注入的 makeText 中文",
+            android.widget.Toast.LENGTH_SHORT
+        ).show()
+    }
 }
 '''
 
@@ -194,10 +218,15 @@ def selftest() -> int:
         probe.write_text(PROBE_DICT_PROBE, encoding="utf-8")
         keys = dict_keys()
         rc, missing, interp, direct, _ = scan(keys, False)
-        ok = rc == 1 and len(direct) >= 1 and len(interp) >= 1
-        print(f"[selftest] 探针包含直接赋值与插值 → rc={rc} direct={len(direct)} interp={len(interp)} "
-              f"=> {'OK' if ok else 'FAILED'}")
+        # 期望：直接赋值 2 条（.text + Toast.makeText），插值 1 条（.hint）
+        ok = rc == 1 and len(direct) >= 2 and len(interp) >= 1
+        has_maketext = any("makeText" in r[-1] for r in direct)
+        ok = ok and has_maketext
+        print(f"[selftest] 探针含直接赋值/makeText/插值 → rc={rc} direct={len(direct)} "
+              f"interp={len(interp)} makeText={has_maketext} => {'OK' if ok else 'FAILED'}")
         if not ok:
+            for row in direct:
+                print("   ", row)
             return 2
 
         probe.write_text(PROBE, encoding="utf-8")

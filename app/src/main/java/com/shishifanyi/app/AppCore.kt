@@ -260,7 +260,9 @@ object AppCore {
         main.post {
             try {
                 android.widget.Toast.makeText(
-                    c, "这一屏没有可识别的文字（可能是禁止截屏的界面）", android.widget.Toast.LENGTH_LONG
+                    c,
+                    L.tr(c, "这一屏没有可识别的文字（可能是禁止截屏的界面）"),
+                    android.widget.Toast.LENGTH_LONG
                 ).show()
             } catch (t: Throwable) {
                 Log.w(TAG, "提示失败: " + t.message)
@@ -278,7 +280,7 @@ object AppCore {
             try {
                 android.widget.Toast.makeText(
                     c,
-                    "读不到屏幕文字：请打开「OCR 兜底」并授权截屏（微信/网页类界面需要）",
+                    L.tr(c, "读不到屏幕文字：请打开「OCR 兜底」并授权截屏（微信/网页类界面需要）"),
                     android.widget.Toast.LENGTH_LONG
                 ).show()
             } catch (t: Throwable) {
