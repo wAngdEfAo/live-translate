@@ -10,7 +10,8 @@ import java.net.URL
  * 检查更新：查 GitHub Releases 的 latest（正式版），与本地 versionName 比对。
  *
  * 几个刻意的取舍：
- * - **只看正式版**。`/releases/latest` 天然排除 prerelease，测试版不会被推给普通用户。
+ * - **只接收正式版**。`/releases/latest` 本身排除 prerelease，这里再显式判断一次
+ *   `prerelease` 字段——万一某个测试版被手工标成 latest，也不能推给用户。
  * - **不自动下载**。APK 37MB，静默下载再引导安装既费流量又要 REQUEST_INSTALL_PACKAGES 权限，
  *   所以发现新版只给一个「在浏览器打开下载页」的按钮，下载与安装交给系统。
  * - **不做后台轮询**。只在用户点「检查更新」时联网，避免无谓的唤醒与请求。
@@ -24,13 +25,15 @@ object UpdateChecker {
     private const val RELEASES_PAGE =
         "https://github.com/wAngdEfAo/live-translate/releases"
 
+    /** 查到的版本信息。只会是正式版（[prerelease] 恒为 false，保留字段用于显式判断）。 */
     data class Latest(
         val tag: String,
         val version: String,
         val pageUrl: String,
         val apkUrl: String?,
         val apkBytes: Long,
-        val notes: String
+        val notes: String,
+        val prerelease: Boolean = false
     )
 
     /** 下载页（查不到具体资产时的兜底）。 */
@@ -88,6 +91,12 @@ object UpdateChecker {
                 }
                 val text = conn.inputStream.bufferedReader().use { it.readText() }
                 val o = JSONObject(text)
+                // 显式挡一道：即使某个测试版被标成 latest，也不拿来推给用户
+                if (o.optBoolean("prerelease", false)) {
+                    Log.w(TAG, "最新发布是 prerelease，忽略")
+                    cb(null, "prerelease")
+                    return@Thread
+                }
                 val tag = o.optString("tag_name", "")
                 val page = o.optString("html_url", RELEASES_PAGE)
                 val notes = o.optString("body", "")
@@ -106,7 +115,8 @@ object UpdateChecker {
                     }
                 }
                 val version = tag.removePrefix("v").removePrefix("V")
-                cb(Latest(tag, version, page.ifBlank { RELEASES_PAGE }, apkUrl, apkBytes, notes), null)
+                cb(Latest(tag, version, page.ifBlank { RELEASES_PAGE }, apkUrl, apkBytes, notes,
+                    prerelease = false), null)
             } catch (t: Throwable) {
                 Log.w(TAG, "检查更新失败: " + t.message)
                 cb(null, t.message ?: t.javaClass.simpleName)

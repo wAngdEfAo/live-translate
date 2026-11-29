@@ -266,10 +266,19 @@ class AboutActivity : Activity() {
                     else -> {
                         UpdateChecker.markChecked()
                         updateState?.setTextColor(color(R.color.fg_dim))
-                        updateState?.text = if (en) {
-                            "Up to date (${latest.version}) · checked ${UpdateChecker.sinceText(this)}"
-                        } else {
-                            "已是最新（${latest.version}） · 检查于 ${UpdateChecker.sinceText(this)}"
+                        // 当前版本比最新正式版还新 → 说明在用测试版，别说成"已是最新正式版"
+                        val newerThanStable = UpdateChecker.isNewer(cur, latest.version)
+                        updateState?.text = when {
+                            newerThanStable -> if (en) {
+                                "You're on a newer build (${cur}) than the latest stable (${latest.version}) — test builds are not pushed"
+                            } else {
+                                "当前 ${cur} 比最新正式版 ${latest.version} 还新 —— 正在用测试版，测试版不会推送"
+                            }
+                            else -> if (en) {
+                                "Up to date (${latest.version}) · checked ${UpdateChecker.sinceText(this)}"
+                            } else {
+                                "已是最新（${latest.version}） · 检查于 ${UpdateChecker.sinceText(this)}"
+                            }
                         }
                         downloadBtn?.visibility = View.GONE
                     }
