@@ -33,10 +33,7 @@ object UpdateChecker {
         val apkUrl: String?,
         val apkBytes: Long,
         val prerelease: Boolean = false
-    ) {
-        /** 优先直达 APK，拿不到资产才退回发布页。 */
-        val downloadUrl: String get() = apkUrl?.takeIf { it.isNotBlank() } ?: pageUrl
-    }
+    )
 
     /** 错误码：最新发布只有测试版（/releases/latest 几乎不可能返回，留作防御）。 */
     const val ERR_PRERELEASE = "prerelease"

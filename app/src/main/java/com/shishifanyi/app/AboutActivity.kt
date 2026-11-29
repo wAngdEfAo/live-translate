@@ -264,7 +264,7 @@ class AboutActivity : Activity() {
                         UpdateChecker.markChecked()
                         updateState?.setTextColor(color(R.color.ok))
                         val size = if (latest.apkBytes > 0) {
-                            " · " + String.format("%.1f MB", latest.apkBytes / 1024.0 / 1024.0)
+                            " · " + String.format(java.util.Locale.US, "%.1f MB", latest.apkBytes / 1024.0 / 1024.0)
                         } else {
                             ""
                         }
@@ -406,7 +406,7 @@ class AboutActivity : Activity() {
             "读不到签名信息"
         } else {
             val md = MessageDigest.getInstance("SHA-256")
-            md.digest(bytes).joinToString(":") { String.format("%02X", it) }
+            md.digest(bytes).joinToString(":") { String.format(java.util.Locale.US, "%02X", it) }
         }
     } catch (t: Throwable) {
         "读不到签名信息：" + (t.message ?: "")

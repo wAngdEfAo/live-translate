@@ -454,7 +454,7 @@ object EnginePack {
         }
         val d = md.digest()
         val sb = StringBuilder(d.size * 2)
-        for (b in d) sb.append(String.format("%02x", b))
+        for (b in d) sb.append(String.format(java.util.Locale.US, "%02x", b))
         return sb.toString()
     }
 
