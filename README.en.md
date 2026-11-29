@@ -24,9 +24,10 @@ Chinese or English. Only the text areas are covered — blank space and images a
 - Automatic source-language detection across all 59 languages, with separate “auto → Chinese” and
   “auto → English” entry points
 - Language packs can be exported to / imported from a zip, so switching phones needs no re-download
-- **UI language can be switched**: Follow system / 中文 / English
+- **UI language can be switched**: Auto / 中文 / English
   (`Appearance, storage & feedback → Language`); the whole app and the overlay control bar switch
-  immediately
+  immediately. “Auto” means a Chinese system gets Chinese and any other system language gets English
+  (this build ships no Japanese/French/etc. UI)
 - Privacy: translations live in memory only — never written to disk, never uploaded
 
 ## Install
@@ -57,11 +58,19 @@ After touching UI strings, run the self-check to make sure the English UI has no
 
 ```bash
 python tools/check_i18n.py             # A missing entry / B interpolated (needs explicit branch) / C direct assignment
-python tools/check_i18n.py --selftest  # inject a probe file to prove the checker still works
+python tools/check_i18n.py --selftest  # 9-case regression corpus + dictionary hygiene: prove the checker works
 ```
 
-It scans every `.kt` in the package (new files are picked up automatically); any A/B/C finding
-exits with 1, so it drops straight into CI.
+- Scans **every** `.kt` in the package (new files are picked up automatically); `L.kt` is the
+  dictionary itself and is skipped
+- Beyond A/B/C it also checks the dictionary: duplicate keys, and keys containing `$` (the runtime
+  string is an interpolation, so a literal key can never match)
+- Any finding exits 1, so it drops straight into CI; the repo's build script `check537.ps1` runs it
+  first and refuses to compile when it fails
+- **Scope limit**: it only catches what a pattern can express. Runtime string concatenation,
+  hard-coded Chinese initial values, platform semantics (notification channel names cannot be
+  renamed) and "release notes claim something the artifact doesn't do" all need a human reading the
+  code
 
 ```bash
 echo "sdk.dir=/path/to/Android/Sdk" > local.properties
