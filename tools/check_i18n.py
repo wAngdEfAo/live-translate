@@ -53,13 +53,15 @@ DIRECT_PATTERNS = [
     re.compile(r"\.setTicker\(\s*" + LIT),
     re.compile(r"\.setDescription\(\s*" + LIT),
     re.compile(r"NotificationChannel\([^,]+,\s*" + LIT),
-    # Toast.makeText(ctx, "...", ...) —— 第一个参数是 Context，字面量在后面，且可能跨行
-    re.compile(r"\.makeText\([^)]*?" + LIT, re.S),
+    # Toast.makeText(ctx, "...", ...)：第一个参数是 Context，可能是表达式
+    # （AppCore.context() ?: c、getApplicationContext()…），所以不能用 [^)]*?
+    # 那种写法遇到首参里的 ) 就停，这类调用会完全隐形。用有界任意字符（不含分号）。
+    re.compile(r"\.makeText\([^;]{0,200}?" + LIT, re.S),
     # 已经包了 L.tr 的写法也纳入匹配，只为让统计里的「已包」数字有意义
     re.compile(r"\.text\s*=\s*L\.tr\([^,]+,\s*" + LIT),
     re.compile(r"\.setText\(\s*L\.tr\([^,]+,\s*" + LIT),
     re.compile(r"\.hint\s*=\s*L\.tr\([^,]+,\s*" + LIT),
-    re.compile(r"\.makeText\([^)]*?L\.tr\([^,]+,\s*" + LIT, re.S),
+    re.compile(r"\.makeText\([^;]{0,200}?L\.tr\([^;]{0,200}?" + LIT, re.S),
 ]
 
 ESCAPES = {'"': '"', "\\": "\\", "n": "\n", "t": "\t", "r": "\r", "0": "\0",
@@ -210,6 +212,20 @@ object ZzProbe {
 }
 '''
 
+# M3 探针：makeText 首参是「含括号的表达式」，正则若用 [^)]*? 会完全漏掉
+PROBE_EXPR_CTX = '''package com.shishifanyi.app
+
+object ZzProbe {
+    fun m(c: android.content.Context) {
+        android.widget.Toast.makeText(
+            AppCore.context() ?: c,
+            "注入的表达式首参中文",
+            android.widget.Toast.LENGTH_SHORT
+        ).show()
+    }
+}
+'''
+
 
 def selftest() -> int:
     """注入探针文件，确认 A/B/C 三类都能被抓到；抓不到说明脚本失效。"""
@@ -234,7 +250,16 @@ def selftest() -> int:
         ok2 = rc == 1 and len(direct) >= 2
         print(f"[selftest] 探针含两条直接赋值 → rc={rc} direct={len(direct)} "
               f"=> {'OK' if ok2 else 'FAILED'}")
-        return 0 if ok2 else 2
+        if not ok2:
+            return 2
+
+        # M3：makeText 首参是含括号的表达式（[^)]*? 的正则会漏）
+        probe.write_text(PROBE_EXPR_CTX, encoding="utf-8")
+        rc, missing, interp, direct, _ = scan(keys, False)
+        ok3 = rc == 1 and any("表达式首参" in r[-1] for r in direct)
+        print(f"[selftest] makeText 首参为表达式 → rc={rc} direct={len(direct)} "
+              f"=> {'OK' if ok3 else 'FAILED'}")
+        return 0 if ok3 else 2
     finally:
         try:
             probe.unlink()

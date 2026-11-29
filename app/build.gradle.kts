@@ -21,8 +21,8 @@ android {
         applicationId = "com.shishifanyi.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 93
-        versionName = "5.7.5"
+        versionCode = 94
+        versionName = "5.7.6"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
