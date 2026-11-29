@@ -53,15 +53,15 @@ DIRECT_PATTERNS = [
     re.compile(r"\.setTicker\(\s*" + LIT),
     re.compile(r"\.setDescription\(\s*" + LIT),
     re.compile(r"NotificationChannel\([^,]+,\s*" + LIT),
-    # Toast.makeText(ctx, "...", ...)：第一个参数是 Context，可能是表达式
-    # （AppCore.context() ?: c、getApplicationContext()…），所以不能用 [^)]*?
-    # 那种写法遇到首参里的 ) 就停，这类调用会完全隐形。用有界任意字符（不含分号）。
-    re.compile(r"\.makeText\([^;]{0,200}?" + LIT, re.S),
-    # 已经包了 L.tr 的写法也纳入匹配，只为让统计里的「已包」数字有意义
+    # Toast.makeText(ctx, "...", ...)：字面量必须**紧跟参数分隔符**才认。
+    # 不能只写 [^;]{0,200}? —— 第二参数是变量时（makeText(c, msg, …)）窗口会向后
+    # 吃掉下一条语句里的中文字面量，造成误报；守卫误报比漏报更糟。
+    re.compile(r"\.makeText\([^;]{0,160}?,\s*" + LIT, re.S),
+    # 已经包了 L.tr 的写法，同样锚到逗号
     re.compile(r"\.text\s*=\s*L\.tr\([^,]+,\s*" + LIT),
     re.compile(r"\.setText\(\s*L\.tr\([^,]+,\s*" + LIT),
     re.compile(r"\.hint\s*=\s*L\.tr\([^,]+,\s*" + LIT),
-    re.compile(r"\.makeText\([^;]{0,200}?L\.tr\([^;]{0,200}?" + LIT, re.S),
+    re.compile(r"\.makeText\([^;]{0,160}?,\s*L\.tr\([^;]{0,160}?,\s*" + LIT, re.S),
 ]
 
 ESCAPES = {'"': '"', "\\": "\\", "n": "\n", "t": "\t", "r": "\r", "0": "\0",
@@ -226,6 +226,29 @@ object ZzProbe {
 }
 '''
 
+# M6 探针：makeText 第二参数是变量，后面跟着一条含中文的语句。
+# 正则若只写 [^;]{0,200}?（不锚逗号），会把下一条语句的字面量误判成实参 → 误报。
+PROBE_VAR_ARG = '''package com.shishifanyi.app
+
+object ZzProbe {
+    private const val 探针M6后续局部常量 = "这条不该被当成 makeText 的实参"
+
+    fun v(c: android.content.Context, msg: String) {
+        android.widget.Toast.makeText(c, msg, android.widget.Toast.LENGTH_SHORT).show()
+    }
+}
+'''
+
+# M8 探针：第二参数已包 L.tr，必须判为「已包」而不是 C 类
+PROBE_WRAPPED_TOAST = '''package com.shishifanyi.app
+
+object ZzProbe {
+    fun w(c: android.content.Context) {
+        android.widget.Toast.makeText(c, L.tr(c, "已包的提示中文"), android.widget.Toast.LENGTH_SHORT).show()
+    }
+}
+'''
+
 
 def selftest() -> int:
     """注入探针文件，确认 A/B/C 三类都能被抓到；抓不到说明脚本失效。"""
@@ -259,7 +282,27 @@ def selftest() -> int:
         ok3 = rc == 1 and any("表达式首参" in r[-1] for r in direct)
         print(f"[selftest] makeText 首参为表达式 → rc={rc} direct={len(direct)} "
               f"=> {'OK' if ok3 else 'FAILED'}")
-        return 0 if ok3 else 2
+        if not ok3:
+            return 2
+
+        # M6：第二参数是变量，后面紧跟含中文常量 → 不得误报（误报比漏报更糟）
+        probe.write_text(PROBE_VAR_ARG, encoding="utf-8")
+        rc, missing, interp, direct, _ = scan(keys, False)
+        ok6 = (not missing) and (not interp) and (not direct)
+        print(f"[selftest] makeText 参数是变量 → 不应误报 rc={rc} "
+              f"A={len(missing)} B={len(interp)} C={len(direct)} => {'OK' if ok6 else 'FAILED'}")
+        if not ok6:
+            for row in direct:
+                print("   ", row)
+            return 2
+
+        # M8：第二参数已包 L.tr → 必须算「已包」，不能算 C 类
+        probe.write_text(PROBE_WRAPPED_TOAST, encoding="utf-8")
+        rc, missing, interp, direct, wrapped = scan(keys, False)
+        ok8 = (not direct) and any("已包的提示中文" in w[-1] for w in wrapped)
+        print(f"[selftest] makeText 已包 L.tr → wrapped={len(wrapped)} C={len(direct)} "
+              f"=> {'OK' if ok8 else 'FAILED'}")
+        return 0 if ok8 else 2
     finally:
         try:
             probe.unlink()
