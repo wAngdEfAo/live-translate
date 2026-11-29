@@ -265,7 +265,7 @@ class MainActivity : Activity() {
         secAppearDesc = appDesc
         root.addView(appRow)
 
-        val (aboutRowView, aboutDesc) = sectionRow("关于", "版本 · 签名 · 许可 · 链接") {
+        val (aboutRowView, aboutDesc) = sectionRow("关于", "版本 · 更新 · 签名 · 许可 · 链接") {
             openAbout()
         }
         secAboutDesc = aboutDesc

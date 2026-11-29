@@ -105,6 +105,42 @@ class AboutActivity : Activity() {
                 " / " + (android.os.Build.SUPPORTED_ABIS?.firstOrNull() ?: "?"))
         }
 
+        // 检查更新
+        card(root, "更新") {
+            val state = text(
+                if (L.isEn(this)) "Current ${UpdateChecker.currentVersion(this)} · last check ${UpdateChecker.sinceText(this)}"
+                else "当前 ${UpdateChecker.currentVersion(this)} · 上次检查 ${UpdateChecker.sinceText(this)}",
+                12f, R.color.fg_dim, false
+            )
+            updateState = state
+            it.addView(state)
+
+            val row = LinearLayout(this)
+            row.orientation = LinearLayout.HORIZONTAL
+            row.setPadding(0, dp(10f), 0, 0)
+            it.addView(row)
+            checkBtn = smallBtn(if (L.isEn(this)) "Check for updates" else "检查更新") { checkForUpdate() }
+            row.addView(checkBtn, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { rightMargin = dp(8f) })
+            downloadBtn = smallBtn(if (L.isEn(this)) "Open download page" else "打开下载页") {
+                open(UpdateChecker.releasesPage())
+            }
+            downloadBtn?.visibility = View.GONE
+            row.addView(downloadBtn)
+
+            it.addView(text(
+                if (L.isEn(this)) {
+                    "Checks the latest stable release on GitHub only; new test builds are not pushed. " +
+                        "Downloading and installing are left to the system — the app never downloads silently."
+                } else {
+                    "只查 GitHub 上的最新正式版，测试版不会推送。下载与安装交给系统——App 不会静默下载。"
+                },
+                11.5f, R.color.fg_dim, false
+            ).apply { setPadding(0, dp(8f), 0, 0) })
+        }
+
         // 签名：升级能不能覆盖，全看这个指纹对不对
         card(root, "签名证书（SHA-256）") {
             val tv = text(certSha256(), 11f, R.color.fg_dim, false)
@@ -181,6 +217,66 @@ class AboutActivity : Activity() {
     }
 
     // ---------- 小工具 ----------
+
+    /** 「更新」卡片的状态行与两个按钮（检查中要禁用，发现新版要露出下载页）。 */
+    private var updateState: TextView? = null
+    private var checkBtn: TextView? = null
+    private var downloadBtn: TextView? = null
+    private var checking = false
+
+    private fun checkForUpdate() {
+        if (checking) return
+        checking = true
+        val en = L.isEn(this)
+        checkBtn?.isEnabled = false
+        checkBtn?.alpha = 0.5f
+        updateState?.setTextColor(color(R.color.fg_dim))
+        updateState?.text = if (en) "Checking…" else "检查中…"
+        UpdateChecker.fetch { latest, err ->
+            runOnUiThread {
+                checking = false
+                checkBtn?.isEnabled = true
+                checkBtn?.alpha = 1f
+                val cur = UpdateChecker.currentVersion(this)
+                when {
+                    latest == null -> {
+                        updateState?.setTextColor(color(R.color.warn))
+                        updateState?.text = if (en) {
+                            "Check failed (${err ?: "unknown"}). You can still open the download page."
+                        } else {
+                            "检查失败（${err ?: "未知原因"}）。仍可直接打开下载页。"
+                        }
+                        downloadBtn?.visibility = View.VISIBLE
+                    }
+                    UpdateChecker.isNewer(latest.version, cur) -> {
+                        UpdateChecker.markChecked()
+                        updateState?.setTextColor(color(R.color.ok))
+                        val size = if (latest.apkBytes > 0) {
+                            " · " + String.format("%.1f MB", latest.apkBytes / 1024.0 / 1024.0)
+                        } else {
+                            ""
+                        }
+                        updateState?.text = if (en) {
+                            "New version ${latest.version} available$size — open the download page"
+                        } else {
+                            "发现新版本 ${latest.version}$size —— 打开下载页"
+                        }
+                        downloadBtn?.visibility = View.VISIBLE
+                    }
+                    else -> {
+                        UpdateChecker.markChecked()
+                        updateState?.setTextColor(color(R.color.fg_dim))
+                        updateState?.text = if (en) {
+                            "Up to date (${latest.version}) · checked ${UpdateChecker.sinceText(this)}"
+                        } else {
+                            "已是最新（${latest.version}） · 检查于 ${UpdateChecker.sinceText(this)}"
+                        }
+                        downloadBtn?.visibility = View.GONE
+                    }
+                }
+            }
+        }
+    }
 
     private fun card(root: LinearLayout, title: String, build: (LinearLayout) -> Unit) {
         val c = LinearLayout(this)

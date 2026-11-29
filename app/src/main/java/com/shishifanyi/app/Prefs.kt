@@ -141,4 +141,9 @@ object Prefs {
     var barYF: Float
         get() = p.getFloat("bar_yf", -1f)
         set(v) = p.edit().putFloat("bar_yf", v).apply()
+
+    /** 上次检查更新的时刻（毫秒）。0 表示从没检查过。 */
+    var updateLastAt: Long
+        get() = p.getLong("update_last_at", 0L)
+        set(v) = p.edit().putLong("update_last_at", v).apply()
 }

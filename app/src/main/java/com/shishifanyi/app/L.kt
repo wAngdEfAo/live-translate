@@ -120,6 +120,8 @@ object L {
         "实时翻译 · 屏幕上的外文就地换成中文或英文" to "Live Translate · foreign text on screen, replaced in place with Chinese or English",
         "无法打开文件选择器" to "Cannot open the file picker",
         "无法打开保存界面" to "Cannot open the save dialog",
+        "更新" to "Updates",
+        "版本 · 更新 · 签名 · 许可 · 链接" to "Version · update · signature · licence · links",
         "自动" to "Auto",
         "自动检测" to "Auto-detect",
         "使用中 " to "in use ",
