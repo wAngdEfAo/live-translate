@@ -125,7 +125,8 @@ class AboutActivity : Activity() {
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { rightMargin = dp(8f) })
             downloadBtn = smallBtn(if (L.isEn(this)) "Open download page" else "打开下载页") {
-                open(UpdateChecker.releasesPage())
+                // 优先直达该发布的 APK；只有拿不到资产时才退回发布列表页
+                open(targetUrl ?: UpdateChecker.releasesPage())
             }
             downloadBtn?.visibility = View.GONE
             row.addView(downloadBtn)
@@ -222,6 +223,8 @@ class AboutActivity : Activity() {
     private var updateState: TextView? = null
     private var checkBtn: TextView? = null
     private var downloadBtn: TextView? = null
+    /** 下载按钮要打开的地址：优先该发布的 APK，拿不到资产才退回发布列表页。 */
+    private var targetUrl: String? = null
     private var checking = false
 
     private fun checkForUpdate() {
@@ -241,11 +244,20 @@ class AboutActivity : Activity() {
                 when {
                     latest == null -> {
                         updateState?.setTextColor(color(R.color.warn))
-                        updateState?.text = if (en) {
+                        // "只有测试版"不是失败，单独给一句，别套「检查失败」的壳
+                        updateState?.text = if (err == UpdateChecker.ERR_PRERELEASE) {
+                            if (en) {
+                                "No stable release to offer right now (only test builds exist). You can still browse Releases."
+                            } else {
+                                "目前没有可推的正式版（只有测试版）。仍可打开 Releases 页自己看。"
+                            }
+                        } else if (en) {
                             "Check failed (${err ?: "unknown"}). You can still open the download page."
                         } else {
                             "检查失败（${err ?: "未知原因"}）。仍可直接打开下载页。"
                         }
+                        targetUrl = null
+                        downloadBtn?.text = L.tr(this, "打开下载页")
                         downloadBtn?.visibility = View.VISIBLE
                     }
                     UpdateChecker.isNewer(latest.version, cur) -> {
@@ -257,9 +269,16 @@ class AboutActivity : Activity() {
                             ""
                         }
                         updateState?.text = if (en) {
-                            "New version ${latest.version} available$size — open the download page"
+                            "New version ${latest.version} available$size — download it"
                         } else {
-                            "发现新版本 ${latest.version}$size —— 打开下载页"
+                            "发现新版本 ${latest.version}$size —— 下载安装包"
+                        }
+                        // 有具体 APK 地址就直达，否则退回发布列表页
+                        targetUrl = latest.apkUrl?.takeIf { it.isNotBlank() }
+                        downloadBtn?.text = if (targetUrl != null) {
+                            L.tr(this, if (L.isEn(this)) "Download APK" else "下载安装包")
+                        } else {
+                            L.tr(this, "打开下载页")
                         }
                         downloadBtn?.visibility = View.VISIBLE
                     }

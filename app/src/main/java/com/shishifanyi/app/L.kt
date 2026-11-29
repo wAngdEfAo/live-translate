@@ -121,6 +121,8 @@ object L {
         "无法打开文件选择器" to "Cannot open the file picker",
         "无法打开保存界面" to "Cannot open the save dialog",
         "更新" to "Updates",
+        "下载安装包" to "Download APK",
+        "打开下载页" to "Open download page",
         "版本 · 更新 · 签名 · 许可 · 链接" to "Version · update · signature · licence · links",
         "自动" to "Auto",
         "自动检测" to "Auto-detect",

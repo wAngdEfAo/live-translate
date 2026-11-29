@@ -32,9 +32,14 @@ object UpdateChecker {
         val pageUrl: String,
         val apkUrl: String?,
         val apkBytes: Long,
-        val notes: String,
         val prerelease: Boolean = false
-    )
+    ) {
+        /** 优先直达 APK，拿不到资产才退回发布页。 */
+        val downloadUrl: String get() = apkUrl?.takeIf { it.isNotBlank() } ?: pageUrl
+    }
+
+    /** 错误码：最新发布只有测试版（/releases/latest 几乎不可能返回，留作防御）。 */
+    const val ERR_PRERELEASE = "prerelease"
 
     /** 下载页（查不到具体资产时的兜底）。 */
     fun releasesPage(): String = RELEASES_PAGE
@@ -94,12 +99,12 @@ object UpdateChecker {
                 // 显式挡一道：即使某个测试版被标成 latest，也不拿来推给用户
                 if (o.optBoolean("prerelease", false)) {
                     Log.w(TAG, "最新发布是 prerelease，忽略")
-                    cb(null, "prerelease")
+                    cb(null, ERR_PRERELEASE)
                     return@Thread
                 }
                 val tag = o.optString("tag_name", "")
                 val page = o.optString("html_url", RELEASES_PAGE)
-                val notes = o.optString("body", "")
+
                 var apkUrl: String? = null
                 var apkBytes = 0L
                 val assets = o.optJSONArray("assets")
@@ -115,7 +120,7 @@ object UpdateChecker {
                     }
                 }
                 val version = tag.removePrefix("v").removePrefix("V")
-                cb(Latest(tag, version, page.ifBlank { RELEASES_PAGE }, apkUrl, apkBytes, notes,
+                cb(Latest(tag, version, page.ifBlank { RELEASES_PAGE }, apkUrl, apkBytes,
                     prerelease = false), null)
             } catch (t: Throwable) {
                 Log.w(TAG, "检查更新失败: " + t.message)
@@ -130,7 +135,7 @@ object UpdateChecker {
         }.start()
     }
 
-    // ---------- 上次检查时间（只在同一进程里显示"x 分钟前"） ----------
+    // ---------- 上次检查时间（持久化：重启后仍显示「3 小时前」） ----------
 
     fun lastCheckAt(): Long = Prefs.updateLastAt
 
